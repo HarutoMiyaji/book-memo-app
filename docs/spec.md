@@ -1,6 +1,6 @@
 # 読書思考ノートアプリ 仕様書
 
-- バージョン: v0.1（ドラフト）
+- バージョン: v0.2（ドラフト）
 - 最終更新: 2026-12-17
 - ステータス: アイデア整理中（「未決事項」の章を参照）
 
@@ -280,10 +280,26 @@ ReviewLog（復習履歴）
 
 ---
 
-## 7. 技術構成（候補）
+## 7. 技術構成
 
-| 領域 | 候補 | 備考 |
+**Expo（React Native）＋ TypeScript に決定。** 今後作るアプリも同じ構成に統一する。
+理由：WindowsからでもiOSビルドができる（EAS Build）、ネット越しに実機へ変更を届けられる（EAS Update）ため外出先でも開発しやすい、AIによるコーディング支援との相性が良い。
+開発環境と開発フローは [development.md](development.md) を参照。
+
+| 領域 | 採用・候補 | 備考 |
 |---|---|---|
+| アプリ基盤 | Expo SDK 58 / React Native / TypeScript / Expo Router | 開発用ビルド（development build）を前提とする |
+| マップ描画 | react-native-skia ＋ react-native-gesture-handler ＋ react-native-reanimated | 500ノードで60fpsを目標。性能検証を早期に行う |
+| データベース | expo-sqlite ＋ Drizzle ORM（候補） | 全文検索は SQLite FTS5。日本語は分かち書き不要な trigram 方式を検討 |
+| OCR | iOS: Vision / Android: ML Kit Text Recognition（日本語） | 端末内で動作。Expo 用のモジュールを選定するか自作する |
+| バーコード | expo-camera のバーコード読み取り | |
+| 間隔反復 | FSRS（TypeScript 実装 ts-fsrs が候補） | JS だけのライブラリなのでビルド不要 |
+| 通知 | expo-notifications（ローカル通知） | |
+| 書誌情報 | openBD、Google Books API、国立国会図書館サーチ | 日本の書籍は openBD / NDL が強い |
+| バックアップ | アプリ独自形式（SQLiteファイル＋画像をzip化） | |
+| 配信・ビルド | EAS Build / EAS Update / GitHub Actions | |
+
+---|---|---|
 | アプリ基盤 | Flutter / React Native / ネイティブ（Swift + Kotlin） | マップ描画の性能と1つのコードで両OS対応できる点から Flutter が有力 |
 | データベース | SQLite（Flutterなら drift 等） | 全文検索は SQLite FTS5。日本語は分かち書き不要な trigram 方式を検討 |
 | OCR | iOS: Vision / Android: ML Kit Text Recognition（日本語） | いずれも端末内で動作 |
@@ -311,7 +327,7 @@ ReviewLog（復習履歴）
 
 1. **アプリ名**: 未定。
 2. **収益モデル**: 買い切り / 無料＋有料機能（例：テーマ・マップ数、自動バックアップを有料）/ サブスクリプション。サーバー費用がかからない構成なので買い切りとも相性が良い。
-3. **技術選定**: Flutter で確定してよいか。開発者の経験言語は？
+3. ~~**技術選定**~~: Expo（React Native）に決定（7章）。
 4. **MVPの絞り込み**: 上記MVPはまだ大きい。最初に自分で使い始めるための最小版をどこに置くか。
 5. **マップの操作感**: スマホの小さい画面でのマインドマップ編集は難しい。アウトライン表示をMVPに入れるべきか。
 6. **復習カードの自動下書き**: AIなしでどこまで良い「問い」を作れるか（テンプレート文の工夫が必要）。

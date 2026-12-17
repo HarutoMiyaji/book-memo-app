@@ -1,0 +1,41 @@
+# プッシュされたブランチの内容を EAS Update で配信する。
+# iPhone の開発用ビルドから「ブランチ名」を選ぶと、その版をすぐ確認できる。
+# 事前準備: リポジトリの Secrets に EXPO_TOKEN を登録する（docs/development.md 参照）。
+name: EAS Update
+
+on:
+  push:
+    branches-ignore:
+      - 'dependabot/**'
+  workflow_dispatch:
+
+concurrency:
+  group: eas-update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: EXPO_TOKEN が未設定ならスキップ
+        if: env.EXPO_TOKEN == ''
+        run: echo "::notice::EXPO_TOKEN が未設定のため EAS Update をスキップしました"
+      - uses: actions/checkout@v4
+        if: env.EXPO_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.EXPO_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        if: env.EXPO_TOKEN != ''
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+        if: env.EXPO_TOKEN != ''
+      - name: 配信（EAS Update のブランチ名 = Git のブランチ名）
+        if: env.EXPO_TOKEN != ''
+        run: eas update --auto --non-interactive
