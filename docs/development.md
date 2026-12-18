@@ -78,15 +78,22 @@ npm で追加するライブラリには2種類ある。
    ```bash
    fnm install --lts && fnm default lts-latest
    ```
-   （シェルの設定ファイルに `eval "$(fnm env --use-on-cd)"` を追加）
+   ```bash
+   echo 'eval "$(fnm env --use-on-cd --shell zsh)"' >> ~/.zshrc && source ~/.zshrc
+   ```
+   `which node` が `/usr/local/bin/node` 以外（fnm の場所）を指していれば成功。
+   すでに公式インストーラーで Node.js を入れている場合も、そのままで fnm 側が優先される。
 4. **Git** と **Watchman**（ファイル変更の監視を速くする）
    ```bash
    brew install git watchman
    ```
-5. **EAS CLI**
+5. **EAS CLI**: インストール不要。`npx eas-cli@latest <コマンド>` で毎回最新版を使う（Expo 推奨）。
+   短く `eas` と打てるように別名を登録しておく。
    ```bash
-   npm install -g eas-cli
+   echo "alias eas='npx eas-cli@latest'" >> ~/.zshrc && source ~/.zshrc
    ```
+   > `npm install -g eas-cli` は、Node.js を公式インストーラーで入れている場合（`/usr/local` に入っている場合）、
+   > `EACCES: permission denied` になる。`sudo` で入れるのは避けること。
 6. **エディタ**: VS Code ＋ 拡張機能「Expo Tools」（リポジトリを開くとおすすめに出る）
 7. **Claude Code**（ターミナル版またはデスクトップアプリ）
 
