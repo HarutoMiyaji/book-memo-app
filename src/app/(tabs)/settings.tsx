@@ -4,11 +4,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { CardItem } from '@/components/card-item';
 import { ThemedText } from '@/components/themed-text';
-import { EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
+import { Chip, EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getOverallStats, getReviewStreak, searchCards } from '@/db/queries';
 import type { CardRow } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
+import {
+  getThemePreference,
+  setThemePreference,
+  THEME_OPTIONS,
+  type ThemePreference,
+} from '@/lib/theme-preference';
 
 /** 検索と記録の統計。バックアップや問いかけ設定は今後ここに追加する */
 export default function SettingsScreen() {
@@ -19,6 +25,7 @@ export default function SettingsScreen() {
   }));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CardRow[] | null>(null);
+  const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 
   useEffect(() => {
     const q = query.trim();
@@ -38,7 +45,7 @@ export default function SettingsScreen() {
   const shownResults = query.trim() ? results : null;
 
   return (
-    <TabScreen title="検索・記録">
+    <TabScreen title="検索・設定">
       <Field
         value={query}
         onChangeText={setQuery}
@@ -68,6 +75,30 @@ export default function SettingsScreen() {
           </ThemedText>
         </Section>
       )}
+
+      {shownResults ? null : (
+        <Section title="表示">
+          <Panel style={styles.settingRow}>
+            <ThemedText style={styles.flex}>テーマ</ThemedText>
+            <View style={styles.chips}>
+              {THEME_OPTIONS.map((o) => (
+                <Chip
+                  key={o.value}
+                  label={o.label}
+                  selected={theme === o.value}
+                  onPress={() => {
+                    setThemePreference(o.value);
+                    setTheme(o.value);
+                  }}
+                />
+              ))}
+            </View>
+          </Panel>
+          <ThemedText type="small" themeColor="textSecondary">
+            「自動」は iPhone の外観設定（ライト／ダーク）に合わせます。
+          </ThemedText>
+        </Section>
+      )}
     </TabScreen>
   );
 }
@@ -87,4 +118,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   stat: { flexBasis: '47%', flexGrow: 1, alignItems: 'center', gap: 0 },
   statValue: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  flex: { flex: 1 },
+  chips: { flexDirection: 'row', gap: Spacing.one },
 });

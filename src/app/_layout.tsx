@@ -5,8 +5,11 @@ import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { DATABASE_NAME, migrateDatabase } from '@/db/schema';
+import { applyThemePreference, getThemePreference } from '@/lib/theme-preference';
 
 SplashScreen.preventAutoHideAsync();
+// 保存してあるテーマ（自動／ライト／ダーク）を、最初の描画より前に反映する
+applyThemePreference(getThemePreference());
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
