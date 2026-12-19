@@ -11,7 +11,8 @@ const APP_ID = 'book-memo-app';
  * 並びは親 → 子の順（復元時はこの順で入れ、逆順で消す）。
  */
 const TABLES: Record<string, string[]> = {
-  books: ['id', 'title', 'author', 'status', 'created_at', 'updated_at', 'finished_at'],
+  // 表紙画像はファイルに含めない（復元後に ISBN から取り直す）
+  books: ['id', 'title', 'author', 'status', 'isbn', 'created_at', 'updated_at', 'finished_at'],
   cards: ['id', 'book_id', 'type', 'body', 'page', 'prompt', 'created_at', 'updated_at'],
   card_links: ['id', 'from_card_id', 'to_card_id', 'label'],
   tags: ['id', 'name'],

@@ -19,6 +19,9 @@ export type Book = {
   created_at: number;
   updated_at: number;
   finished_at: number | null;
+  isbn: string | null;
+  /** 端末内に保存した表紙画像のファイル名（なければ色の表紙） */
+  cover: string | null;
 };
 
 export type BookWithCount = Book & { card_count: number };

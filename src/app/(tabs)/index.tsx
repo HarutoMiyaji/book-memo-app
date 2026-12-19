@@ -1,6 +1,7 @@
 import { Link, router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BookCover } from '@/components/book-cover';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button, EmptyState, Section, TabScreen } from '@/components/ui';
@@ -8,7 +9,6 @@ import { Spacing } from '@/constants/theme';
 import { listBooks } from '@/db/queries';
 import { BOOK_STATUSES, type BookWithCount } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { coverColor } from '@/lib/cover';
 
 export default function BookshelfScreen() {
   const { data: books } = useDbQuery(listBooks);
@@ -57,11 +57,7 @@ function ReadingBook({ book }: { book: BookWithCount }) {
     <Link href={{ pathname: '/book/[id]', params: { id: String(book.id) } }} asChild>
       <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
         <ThemedView type="backgroundElement" style={styles.readingCard}>
-          <View style={[styles.cover, { backgroundColor: coverColor(book.title) }]}>
-            <ThemedText style={styles.coverText} numberOfLines={3}>
-              {book.title}
-            </ThemedText>
-          </View>
+          <BookCover book={book} width={84} height={120} showTitle />
           <View style={styles.readingBody}>
             <ThemedText type="smallBold" numberOfLines={2} style={styles.bookTitle}>
               {book.title}
@@ -94,6 +90,7 @@ function BookRow({ book }: { book: BookWithCount }) {
     <Link href={{ pathname: '/book/[id]', params: { id: String(book.id) } }} asChild>
       <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
         <ThemedView type="backgroundElement" style={styles.row}>
+          <BookCover book={book} width={32} height={46} />
           <View style={styles.rowBody}>
             <ThemedText numberOfLines={1}>{book.title}</ThemedText>
             {book.author ? (
@@ -118,14 +115,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three - 4,
     gap: Spacing.three,
   },
-  cover: {
-    width: 84,
-    height: 120,
-    borderRadius: 8,
-    padding: Spacing.two,
-    justifyContent: 'flex-end',
-  },
-  coverText: { color: '#ffffff', fontSize: 12, lineHeight: 16, fontWeight: 700 },
   readingBody: { flex: 1, gap: Spacing.one },
   bookTitle: { fontSize: 16, lineHeight: 22 },
   recordButton: { alignSelf: 'flex-start', marginTop: 'auto' },

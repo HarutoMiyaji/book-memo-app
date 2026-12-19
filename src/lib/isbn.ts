@@ -3,7 +3,16 @@
  * 外部に送るのは ISBN（本の番号）だけで、ユーザーのメモは送らない。
  */
 
-export type BookInfo = { title: string; author: string };
+export type BookInfo = {
+  isbn: string;
+  title: string;
+  author: string;
+  /** 表紙画像の候補 URL（上から順に試す） */
+  covers: string[];
+};
+
+/** Open Library の表紙（なければ 404 を返す） */
+const openLibraryCover = (isbn: string) => `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
 
 /** 本の裏のバーコード（EAN-13）のうち、ISBN（978/979 で始まる）だけを受け付ける */
 export function toIsbn13(data: string) {
@@ -53,7 +62,12 @@ export async function lookupIsbn(isbn: string): Promise<BookInfo | null> {
   const openbd = await fetchJson(`https://api.openbd.jp/v1/get?isbn=${isbn}`);
   const summary = Array.isArray(openbd) ? openbd[0]?.summary : null;
   if (summary?.title) {
-    return { title: String(summary.title), author: cleanAuthor(String(summary.author ?? '')) };
+    return {
+      isbn,
+      title: String(summary.title),
+      author: cleanAuthor(String(summary.author ?? '')),
+      covers: [summary.cover, openLibraryCover(isbn)].filter(Boolean),
+    };
   }
 
   const google = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
@@ -61,7 +75,13 @@ export async function lookupIsbn(isbn: string): Promise<BookInfo | null> {
   if (info?.title) {
     const title = info.subtitle ? `${info.title} ${info.subtitle}` : String(info.title);
     const author = Array.isArray(info.authors) ? info.authors.join('、') : '';
-    return { title, author };
+    const thumbnail = info.imageLinks?.thumbnail as string | undefined;
+    return {
+      isbn,
+      title,
+      author,
+      covers: [thumbnail?.replace(/^http:/, 'https:'), openLibraryCover(isbn)].filter((u): u is string => !!u),
+    };
   }
 
   // Google Books は API キーなしだと上限に達しやすいので、Open Library も試す
@@ -72,7 +92,7 @@ export async function lookupIsbn(isbn: string): Promise<BookInfo | null> {
   if (ol?.title) {
     const title = ol.subtitle ? `${ol.title}: ${ol.subtitle}` : String(ol.title);
     const author = Array.isArray(ol.authors) ? ol.authors.map((a: { name: string }) => a.name).join('、') : '';
-    return { title, author };
+    return { isbn, title, author, covers: [ol.cover?.medium, openLibraryCover(isbn)].filter(Boolean) };
   }
   return null;
 }

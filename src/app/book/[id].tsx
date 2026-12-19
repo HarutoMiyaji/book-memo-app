@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { BookCover } from '@/components/book-cover';
 import { CardItem } from '@/components/card-item';
 import { OptionSheet } from '@/components/option-sheet';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { deleteBook, getBook, listCardsForBook, updateBookStatus } from '@/db/queries';
 import { BOOK_STATUSES, bookStatusLabel, CARD_TYPES, type Book, type BookStatus, type CardType } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { coverColor } from '@/lib/cover';
+import { deleteCoverFile } from '@/lib/cover-image';
 import { REFLECTION_LABEL, REFLECTION_PROMPTS } from '@/lib/prompts';
 
 export default function BookDetailScreen() {
@@ -59,24 +60,29 @@ export default function BookDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           await deleteBook(db, bookId);
+          deleteCoverFile(book.cover);
           router.back();
         },
       },
     ]);
   };
 
-  // 削除のような滅多に使わない操作は右上の「…」にまとめる
+  const openEdit = () => router.push({ pathname: '/book/edit', params: { id: String(bookId) } });
+
+  // 編集・削除のような滅多に使わない操作は右上の「…」にまとめる
   const openMenu = () => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['この本を削除', 'キャンセル'], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+        { options: ['本の情報を編集', 'この本を削除', 'キャンセル'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
         (index) => {
-          if (index === 0) confirmDelete();
+          if (index === 0) openEdit();
+          if (index === 1) confirmDelete();
         },
       );
     } else {
       Alert.alert(book.title, undefined, [
         { text: 'キャンセル', style: 'cancel' },
+        { text: '本の情報を編集', onPress: openEdit },
         { text: 'この本を削除', style: 'destructive', onPress: confirmDelete },
       ]);
     }
@@ -107,7 +113,7 @@ export default function BookDetailScreen() {
       />
 
       <View style={styles.header}>
-        <View style={[styles.cover, { backgroundColor: coverColor(book.title) }]} />
+        <BookCover book={book} width={60} height={86} />
         <View style={styles.headerBody}>
           <ThemedText style={styles.title}>{book.title}</ThemedText>
           {book.author ? <ThemedText themeColor="textSecondary">{book.author}</ThemedText> : null}
@@ -217,7 +223,6 @@ const styles = StyleSheet.create({
   menuButton: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   menuIcon: { fontSize: 16, letterSpacing: 1, fontWeight: 700 },
   header: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-end' },
-  cover: { width: 60, height: 86, borderRadius: 6 },
   headerBody: { flex: 1, gap: 2 },
   title: { fontSize: 24, lineHeight: 30, fontWeight: 700 },
   statusPill: {

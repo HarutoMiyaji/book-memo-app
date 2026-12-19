@@ -69,6 +69,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX card_tags_tag ON card_tags(tag_id);
   `,
+  // v3: 本の ISBN と表紙画像（cover は端末内に保存した画像のファイル名）
+  `
+  ALTER TABLE books ADD COLUMN isbn TEXT;
+  ALTER TABLE books ADD COLUMN cover TEXT;
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

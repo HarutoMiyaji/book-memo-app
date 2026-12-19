@@ -38,15 +38,16 @@ export function getBook(db: SQLiteDatabase, id: number) {
 
 export async function createBook(
   db: SQLiteDatabase,
-  input: { title: string; author: string; status: BookStatus },
+  input: { title: string; author: string; status: BookStatus; isbn?: string | null },
 ) {
   const now = Date.now();
   const result = await db.runAsync(
-    `INSERT INTO books (title, author, status, created_at, updated_at, finished_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO books (title, author, status, isbn, created_at, updated_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     input.title,
     input.author,
     input.status,
+    input.isbn ?? null,
     now,
     now,
     input.status === 'finished' ? now : null,
@@ -67,6 +68,35 @@ export async function updateBookStatus(db: SQLiteDatabase, id: number, status: B
     now,
     id,
   );
+}
+
+export async function updateBookInfo(
+  db: SQLiteDatabase,
+  id: number,
+  input: { title: string; author: string },
+) {
+  await db.runAsync(
+    'UPDATE books SET title = ?, author = ?, updated_at = ? WHERE id = ?',
+    input.title,
+    input.author,
+    Date.now(),
+    id,
+  );
+}
+
+/** 表紙を差し替える。前の表紙のファイル名を返す（呼び出し側で消す） */
+export async function setBookCover(
+  db: SQLiteDatabase,
+  id: number,
+  cover: { file: string | null; isbn?: string | null },
+) {
+  const old = await db.getFirstAsync<{ cover: string | null }>('SELECT cover FROM books WHERE id = ?', id);
+  if (cover.isbn !== undefined) {
+    await db.runAsync('UPDATE books SET cover = ?, isbn = ? WHERE id = ?', cover.file, cover.isbn, id);
+  } else {
+    await db.runAsync('UPDATE books SET cover = ? WHERE id = ?', cover.file, id);
+  }
+  return old?.cover ?? null;
 }
 
 export async function deleteBook(db: SQLiteDatabase, id: number) {

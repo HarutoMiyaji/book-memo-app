@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Section } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { exportBackup, pickBackup, restoreBackup } from '@/db/backup';
+import { deleteAllCoverFiles, refetchMissingCovers } from '@/lib/cover-image';
 
 /** バックアップの書き出しと復元（データは端末の外の、ユーザーが選んだ場所にだけ保存される） */
 export function BackupSection({ onRestored }: { onRestored: () => void }) {
@@ -40,7 +41,13 @@ export function BackupSection({ onRestored }: { onRestored: () => void }) {
             onPress: async () => {
               try {
                 await restoreBackup(db, picked.backup);
+                // 復元した本はどれも表紙なしになるので、前の表紙画像は消す
+                deleteAllCoverFiles();
                 onRestored();
+                // 表紙はバックアップに含めないので、ISBN から取り直す（終わったら一覧を更新）
+                refetchMissingCovers(db)
+                  .then(onRestored)
+                  .catch(() => {});
                 Alert.alert('復元しました', `本 ${picked.books}冊・カード ${picked.cards}枚を読み込みました。`);
               } catch (e) {
                 Alert.alert('復元できませんでした', e instanceof Error ? e.message : String(e));
