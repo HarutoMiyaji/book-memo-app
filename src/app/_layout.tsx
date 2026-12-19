@@ -41,6 +41,7 @@ export default function RootLayout() {
           <Stack.Screen name="card/new" options={{ title: '記録', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="card/[id]" options={{ title: 'カード' }} />
           <Stack.Screen name="tag/[name]" options={{ title: 'タグ' }} />
+          <Stack.Screen name="achievements" options={{ title: '実績' }} />
         </Stack>
       </SQLiteProvider>
       <AnimatedSplashOverlay />

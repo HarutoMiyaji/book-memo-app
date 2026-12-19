@@ -1,15 +1,18 @@
 import { useSQLiteContext } from 'expo-sqlite';
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CardItem } from '@/components/card-item';
 import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { getAchievementSource } from '@/db/achievements';
 import { getOverallStats, getReviewStreak, listTags, searchCards } from '@/db/queries';
 import type { CardRow } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
+import { buildAchievements, countUnlocked } from '@/lib/achievements';
 
 /** 検索・記録の統計・タグ一覧 */
 export default function SearchScreen() {
@@ -18,6 +21,7 @@ export default function SearchScreen() {
     ...(await getOverallStats(db)),
     streak: await getReviewStreak(db),
     tags: await listTags(db),
+    achievements: countUnlocked(buildAchievements(await getAchievementSource(db))),
   }));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CardRow[] | null>(null);
@@ -65,6 +69,16 @@ export default function SearchScreen() {
             <Stat label="カード" value={stats?.cards ?? 0} />
             <Stat label="復習の連続日数" value={stats?.streak ?? 0} />
           </View>
+          <Link href="/achievements" asChild>
+            <Pressable accessibilityRole="link" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+              <Panel style={styles.achievementRow}>
+                <ThemedText style={styles.flex}>実績</ThemedText>
+                <ThemedText themeColor="textSecondary">
+                  {stats ? `${stats.achievements.unlocked} / ${stats.achievements.total}` : ''} ›
+                </ThemedText>
+              </Panel>
+            </Pressable>
+          </Link>
         </Section>
       )}
 
@@ -97,4 +111,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   stat: { flexBasis: '47%', flexGrow: 1, alignItems: 'center', gap: 0 },
   statValue: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
+  achievementRow: { flexDirection: 'row', alignItems: 'center' },
+  flex: { flex: 1 },
 });
