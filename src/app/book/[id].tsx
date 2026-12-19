@@ -8,10 +8,10 @@ import { OptionSheet } from '@/components/option-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Chip, EmptyState, Panel, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { deleteBook, getBook, listCardsForBook, updateBookStatus } from '@/db/queries';
+import { getBook, listCardsForBook, updateBookStatus } from '@/db/queries';
 import { BOOK_STATUSES, bookStatusLabel, CARD_TYPES, type Book, type BookStatus, type CardType } from '@/db/types';
+import { trashBook } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { deleteCoverFile } from '@/lib/cover-image';
 import { REFLECTION_LABEL, REFLECTION_PROMPTS } from '@/lib/prompts';
 
 export default function BookDetailScreen() {
@@ -53,14 +53,13 @@ export default function BookDetailScreen() {
   };
 
   const confirmDelete = () => {
-    Alert.alert('この本を削除しますか？', 'この本のカードと復習データもすべて削除されます。元に戻せません。', [
+    Alert.alert('この本を削除しますか？', 'この本のカードと復習データも一緒に削除されます。30日以内なら、設定の「最近削除した項目」から戻せます。', [
       { text: 'キャンセル', style: 'cancel' },
       {
         text: '削除',
         style: 'destructive',
         onPress: async () => {
-          await deleteBook(db, bookId);
-          deleteCoverFile(book.cover);
+          await trashBook(db, bookId);
           router.back();
         },
       },

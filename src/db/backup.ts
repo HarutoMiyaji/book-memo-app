@@ -100,6 +100,8 @@ export async function restoreBackup(db: SQLiteDatabase, backup: BackupFile) {
     for (const table of [...order].reverse()) {
       await db.runAsync(`DELETE FROM ${table}`);
     }
+    // 最近削除した項目は、復元前のデータを指しているので空にする
+    await db.runAsync('DELETE FROM trash');
     for (const table of order) {
       const columns = TABLES[table];
       const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;

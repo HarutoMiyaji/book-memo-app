@@ -1,5 +1,6 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BackupSection } from '@/components/backup-section';
 import { ReminderSection } from '@/components/reminder-section';
@@ -45,6 +46,15 @@ export default function SettingsScreen() {
 
       {/* 復元後の一覧は、各タブを開いたときに読み直される */}
       <BackupSection onRestored={() => {}} />
+
+      <Link href="/trash" asChild>
+        <Pressable accessibilityRole="link" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          <Panel style={styles.settingRow}>
+            <ThemedText style={styles.flex}>最近削除した項目</ThemedText>
+            <ThemedText themeColor="textSecondary">›</ThemedText>
+          </Panel>
+        </Pressable>
+      </Link>
 
       <ThemedText type="small" themeColor="textSecondary">
         データはこの端末の中だけに保存されています。

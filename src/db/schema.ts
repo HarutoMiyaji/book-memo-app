@@ -74,6 +74,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE books ADD COLUMN isbn TEXT;
   ALTER TABLE books ADD COLUMN cover TEXT;
   `,
+  // v4: 最近削除した項目（削除した本・カードと関連する行を JSON でまとめて保存し、30 日間は戻せる）
+  `
+  CREATE TABLE trash (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

@@ -2,12 +2,13 @@ import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-rout
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { SQLiteProvider } from 'expo-sqlite';
+import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { HeaderCancel } from '@/components/header-cancel';
 import { DATABASE_NAME, migrateDatabase } from '@/db/schema';
+import { purgeOldTrash } from '@/db/trash';
 import { configureNotificationHandler } from '@/lib/review-reminder';
 import { applyThemePreference, getThemePreference } from '@/lib/theme-preference';
 
@@ -17,6 +18,11 @@ applyThemePreference(getThemePreference());
 configureNotificationHandler();
 
 const modalCancel = () => <HeaderCancel />;
+
+async function initDatabase(db: SQLiteDatabase) {
+  await migrateDatabase(db);
+  await purgeOldTrash(db);
+}
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -31,7 +37,7 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
+      <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase} options={{ enableChangeListener: true }}>
         <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="book/new" options={{ title: '本を登録', presentation: 'modal', headerLeft: modalCancel }} />
@@ -42,6 +48,7 @@ export default function RootLayout() {
           <Stack.Screen name="card/[id]" options={{ title: 'カード' }} />
           <Stack.Screen name="tag/[name]" options={{ title: 'タグ' }} />
           <Stack.Screen name="achievements" options={{ title: '実績' }} />
+          <Stack.Screen name="trash" options={{ title: '最近削除した項目' }} />
         </Stack>
       </SQLiteProvider>
       <AnimatedSplashOverlay />

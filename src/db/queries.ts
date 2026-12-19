@@ -113,10 +113,6 @@ export async function setBookCover(
   return old?.cover ?? null;
 }
 
-export async function deleteBook(db: SQLiteDatabase, id: number) {
-  await db.runAsync('DELETE FROM books WHERE id = ?', id);
-}
-
 async function touchBook(db: SQLiteDatabase, bookId: number) {
   await db.runAsync('UPDATE books SET updated_at = ? WHERE id = ?', Date.now(), bookId);
 }
@@ -187,10 +183,6 @@ export async function createCard(
 
 export async function updateCardBody(db: SQLiteDatabase, id: number, body: string) {
   await db.runAsync('UPDATE cards SET body = ?, updated_at = ? WHERE id = ?', body, Date.now(), id);
-}
-
-export async function deleteCard(db: SQLiteDatabase, id: number) {
-  await db.runAsync('DELETE FROM cards WHERE id = ?', id);
 }
 
 export function listLinkedCards(db: SQLiteDatabase, cardId: number) {

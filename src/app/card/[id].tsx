@@ -9,7 +9,6 @@ import { ACCENT, Button, Field, Panel, Section, StackScreen } from '@/components
 import { Spacing } from '@/constants/theme';
 import {
   createCard,
-  deleteCard,
   getCard,
   listAnsweredPrompts,
   listLinkedCards,
@@ -20,6 +19,7 @@ import {
   unstarCard,
   updateCardBody,
 } from '@/db/queries';
+import { trashCard } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { PROMPTS, type Prompt } from '@/lib/prompts';
 
@@ -101,13 +101,13 @@ export default function CardDetailScreen() {
   };
 
   const confirmDelete = () => {
-    Alert.alert('このカードを削除しますか？', '復習データとつながりも削除されます。元に戻せません。', [
+    Alert.alert('このカードを削除しますか？', '復習データとつながりも一緒に削除されます。30日以内なら、設定の「最近削除した項目」から戻せます。', [
       { text: 'キャンセル', style: 'cancel' },
       {
         text: '削除',
         style: 'destructive',
         onPress: async () => {
-          await deleteCard(db, cardId);
+          await trashCard(db, cardId);
           router.back();
         },
       },
