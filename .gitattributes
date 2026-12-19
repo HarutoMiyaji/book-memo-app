@@ -1,0 +1,12 @@
+# MacとWindowsで改行コードの差分が出ないよう、リポジトリ内は LF に統一する
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.mp4 binary

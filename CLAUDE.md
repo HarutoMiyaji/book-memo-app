@@ -7,6 +7,16 @@
 読書に特化したメモ・思考整理アプリ（Expo / React Native、iOS・Android）。
 仕様は `docs/spec.md`、開発環境と開発フローは `docs/development.md` を参照。
 
+## Mac と Windows で共通の設定（変えないもの）
+
+- `app.json` の `expo.owner`・`expo.slug`・`expo.extra.eas.projectId` は、
+  Mac と Windows で同じ EAS プロジェクトを使うための値。**勝手に変更・削除しない。**
+- `eas init` は再実行しない（別のプロジェクトが二重に作られる原因になる）。
+- バンドル ID（`ios.bundleIdentifier`・`android.package`）は `io.github.harutomiyaji.<slug>` の形に
+  そろえてある。ストアに出した後は変更できないので、勝手に変えない。
+- `app.json` を変えたら、もう一方の PC とずれないように早めにコミットして push する。
+- APIキーなどの秘密情報はコミットしない。EAS の環境変数（`eas env`）に置く。
+
 ## 開発ルール
 
 - 作業を終える前に `npm run check`（lint ＋ 型チェック）を通す。
