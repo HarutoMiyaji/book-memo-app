@@ -9,7 +9,7 @@ import { GoalCard } from '@/components/goal-card';
 import { MonthlyChart } from '@/components/monthly-chart';
 import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
-import { EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
+import { Button, EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getAchievementSource } from '@/db/achievements';
 import { getOverallStats, getReviewStreak, listTags, searchBooks, searchCards } from '@/db/queries';
@@ -19,6 +19,9 @@ import { buildAchievements, countUnlocked } from '@/domain/achievements';
 import { goalProgress } from '@/domain/goal';
 import { monthlyCounts } from '@/domain/monthly';
 import { getReadingGoal } from '@/lib/reading-goal';
+
+/** 検索結果で、本は最初にこの冊数だけ見せる（本が多くてもカードが下に押し出されないように） */
+const BOOKS_COLLAPSED = 3;
 
 /** 検索・記録の統計・タグ一覧 */
 export default function SearchScreen() {
@@ -41,6 +44,7 @@ export default function SearchScreen() {
   });
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ books: BookWithCount[]; cards: CardRow[] } | null>(null);
+  const [showAllBooks, setShowAllBooks] = useState(false);
 
   useEffect(() => {
     const q = query.trim();
@@ -48,7 +52,10 @@ export default function SearchScreen() {
     let cancelled = false;
     const timer = setTimeout(async () => {
       const [books, cards] = await Promise.all([searchBooks(db, q), searchCards(db, q)]);
-      if (!cancelled) setResults({ books, cards });
+      if (!cancelled) {
+        setResults({ books, cards });
+        setShowAllBooks(false);
+      }
     }, 200);
     return () => {
       cancelled = true;
@@ -78,9 +85,17 @@ export default function SearchScreen() {
           <>
             {shownResults.books.length > 0 ? (
               <Section title={`本（${shownResults.books.length}）`}>
-                {shownResults.books.map((book) => (
+                {(showAllBooks ? shownResults.books : shownResults.books.slice(0, BOOKS_COLLAPSED)).map((book) => (
                   <BookResult key={book.id} book={book} />
                 ))}
+                {!showAllBooks && shownResults.books.length > BOOKS_COLLAPSED ? (
+                  <Button
+                    variant="secondary"
+                    small
+                    label={`ほか${shownResults.books.length - BOOKS_COLLAPSED}冊を表示`}
+                    onPress={() => setShowAllBooks(true)}
+                  />
+                ) : null}
               </Section>
             ) : null}
             {shownResults.cards.length > 0 ? (
