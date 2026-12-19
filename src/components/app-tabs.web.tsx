@@ -31,8 +31,11 @@ export default function AppTabs() {
           <TabTrigger name="review" href="/review" asChild>
             <TabButton>復習</TabButton>
           </TabTrigger>
-          <TabTrigger name="settings" href="/settings" asChild>
+          <TabTrigger name="search" href="/search" asChild>
             <TabButton>検索</TabButton>
+          </TabTrigger>
+          <TabTrigger name="settings" href="/settings" asChild>
+            <TabButton>設定</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
