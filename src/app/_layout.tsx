@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { useColorScheme } from 'react-native';
 
+import { AchievementToast } from '@/components/achievement-toast';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { HeaderCancel } from '@/components/header-cancel';
 import { DATABASE_NAME, migrateDatabase } from '@/db/schema';
@@ -51,6 +52,7 @@ export default function RootLayout() {
           <Stack.Screen name="goal" options={{ title: '読書目標', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="trash" options={{ title: '最近削除した項目' }} />
         </Stack>
+        <AchievementToast />
       </SQLiteProvider>
       <AnimatedSplashOverlay />
     </ThemeProvider>
