@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BackupSection } from '@/components/backup-section';
 import { CardItem } from '@/components/card-item';
 import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
@@ -17,10 +18,10 @@ import {
   type ThemePreference,
 } from '@/lib/theme-preference';
 
-/** 検索と記録の統計。バックアップや問いかけ設定は今後ここに追加する */
+/** 検索・タグ・記録の統計・設定（表示、バックアップ） */
 export default function SettingsScreen() {
   const db = useSQLiteContext();
-  const { data: stats } = useDbQuery(async (db) => ({
+  const { data: stats, reload } = useDbQuery(async (db) => ({
     ...(await getOverallStats(db)),
     streak: await getReviewStreak(db),
     tags: await listTags(db),
@@ -110,6 +111,8 @@ export default function SettingsScreen() {
           </ThemedText>
         </Section>
       )}
+
+      {shownResults ? null : <BackupSection onRestored={reload} />}
     </TabScreen>
   );
 }
