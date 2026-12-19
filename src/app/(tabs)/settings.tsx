@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { BackupSection } from '@/components/backup-section';
 import { CardItem } from '@/components/card-item';
+import { ReminderSection } from '@/components/reminder-section';
 import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
@@ -111,6 +112,8 @@ export default function SettingsScreen() {
           </ThemedText>
         </Section>
       )}
+
+      {shownResults ? null : <ReminderSection />}
 
       {shownResults ? null : <BackupSection onRestored={reload} />}
     </TabScreen>

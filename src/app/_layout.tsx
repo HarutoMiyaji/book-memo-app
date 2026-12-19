@@ -1,18 +1,31 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { DATABASE_NAME, migrateDatabase } from '@/db/schema';
+import { configureNotificationHandler } from '@/lib/review-reminder';
 import { applyThemePreference, getThemePreference } from '@/lib/theme-preference';
 
 SplashScreen.preventAutoHideAsync();
 // 保存してあるテーマ（自動／ライト／ダーク）を、最初の描画より前に反映する
 applyThemePreference(getThemePreference());
+configureNotificationHandler();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const lastResponse = Notifications.useLastNotificationResponse();
+
+  // 通知をタップして開いたら、復習タブへ
+  useEffect(() => {
+    if (lastResponse?.notification.request.content.data?.url === '/review') {
+      router.navigate('/review');
+    }
+  }, [lastResponse]);
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
