@@ -216,6 +216,19 @@ export async function listAnsweredPrompts(db: SQLiteDatabase, cardId: number) {
   return new Set(rows.map((r) => r.prompt));
 }
 
+/** タイトル・著者で本を探す（カードがまだない本も出る） */
+export function searchBooks(db: SQLiteDatabase, query: string) {
+  const like = `%${query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  return db.getAllAsync<BookWithCount>(
+    `SELECT b.*, (SELECT COUNT(*) FROM cards c WHERE c.book_id = b.id) AS card_count, NULL AS tags
+     FROM books b
+     WHERE b.title LIKE ? ESCAPE '\\' OR b.author LIKE ? ESCAPE '\\'
+     ORDER BY b.updated_at DESC LIMIT 50`,
+    like,
+    like,
+  );
+}
+
 export function searchCards(db: SQLiteDatabase, query: string) {
   const like = `%${query.replace(/^#/, '').replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
   return db.getAllAsync<CardRow>(
