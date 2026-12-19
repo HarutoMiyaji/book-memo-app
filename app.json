@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.example.bookmemo",
+      "bundleIdentifier": "io.github.harutomiyaji.bookmemo",
       "supportsTablet": true
     },
     "android": {
@@ -20,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.example.bookmemo"
+      "package": "io.github.harutomiyaji.bookmemo"
     },
     "web": {
       "output": "server",
@@ -43,6 +43,20 @@
     },
     "runtimeVersion": {
       "policy": "fingerprint"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "9e9622d6-ccfe-4d69-8d09-d7d3c593d8f6"
+      }
+    },
+    "owner": "miyaharu1005",
+    "updates": {
+      "url": "https://u.expo.dev/9e9622d6-ccfe-4d69-8d09-d7d3c593d8f6"
     }
   }
 }
