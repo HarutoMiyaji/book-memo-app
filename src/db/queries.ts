@@ -70,6 +70,20 @@ export async function updateBookStatus(db: SQLiteDatabase, id: number, status: B
   );
 }
 
+/** 同じ本（同じ ISBN か、同じタイトル）がすでに登録されていれば返す */
+export function findSameBook(db: SQLiteDatabase, title: string, isbn: string | null) {
+  return db.getFirstAsync<Book>(
+    `SELECT * FROM books
+     WHERE (? IS NOT NULL AND isbn = ?) OR lower(trim(title)) = lower(trim(?))
+     ORDER BY (isbn = ?) DESC
+     LIMIT 1`,
+    isbn,
+    isbn,
+    title,
+    isbn,
+  );
+}
+
 export async function updateBookInfo(
   db: SQLiteDatabase,
   id: number,

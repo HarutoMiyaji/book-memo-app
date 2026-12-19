@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
 import { BookCover } from '@/components/book-cover';
 import { IsbnScanner } from '@/components/isbn-scanner';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, Panel, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { createBook, setBookCover } from '@/db/queries';
-import { BOOK_STATUSES, type BookStatus } from '@/db/types';
+import { createBook, findSameBook, setBookCover } from '@/db/queries';
+import { BOOK_STATUSES, bookStatusLabel, type BookStatus } from '@/db/types';
 import { deleteCoverFile, downloadCover } from '@/lib/cover-image';
 import type { BookInfo } from '@/lib/isbn';
 
@@ -53,8 +53,32 @@ export default function NewBookScreen() {
     });
   };
 
+  // 同じ本がすでにあれば、そのまま登録してよいか確かめる
   const save = async () => {
     if (!title.trim()) return;
+    const same = await findSameBook(db, title.trim(), scanned?.isbn ?? null);
+    if (!same) {
+      await register();
+      return;
+    }
+    Alert.alert(
+      'この本はすでに登録されています',
+      `「${same.title}」が本棚にあります（${bookStatusLabel(same.status)}）。\n同じ本をもう1冊登録しますか？`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '登録済みの本を開く',
+          onPress: () => {
+            router.dismiss();
+            router.push({ pathname: '/book/[id]', params: { id: String(same.id) } });
+          },
+        },
+        { text: 'それでも登録する', onPress: register },
+      ],
+    );
+  };
+
+  const register = async () => {
     setSaving(true);
     const file = coverTask.current ? await coverTask.current : null;
     const id = await createBook(db, {
