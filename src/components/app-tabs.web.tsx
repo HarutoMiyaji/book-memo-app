@@ -6,6 +6,7 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
+import type { Href } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
 
@@ -20,7 +21,8 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="home" href="/" asChild>
+          {/* (tabs)/index は型付きルートに "/" として出てこないため型だけ合わせる */}
+          <TabTrigger name="home" href={'/' as Href} asChild>
             <TabButton>本棚</TabButton>
           </TabTrigger>
           <TabTrigger name="themes" href="/themes" asChild>
@@ -30,7 +32,7 @@ export default function AppTabs() {
             <TabButton>復習</TabButton>
           </TabTrigger>
           <TabTrigger name="settings" href="/settings" asChild>
-            <TabButton>設定</TabButton>
+            <TabButton>検索</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

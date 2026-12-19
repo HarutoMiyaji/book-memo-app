@@ -1,0 +1,74 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+export const DATABASE_NAME = 'book-memo.db';
+
+/**
+ * マイグレーション。PRAGMA user_version で適用済みのバージョンを管理する。
+ * 新しい変更は MIGRATIONS の末尾に追加する（既存の要素は書き換えない）。
+ */
+const MIGRATIONS: string[] = [
+  // v1: 本・カード・カード間リンク・復習
+  `
+  CREATE TABLE books (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'reading',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    finished_at INTEGER
+  );
+
+  CREATE TABLE cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    body TEXT NOT NULL,
+    page INTEGER,
+    prompt TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX cards_book_id ON cards(book_id);
+
+  CREATE TABLE card_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    to_card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    label TEXT
+  );
+  CREATE INDEX card_links_from ON card_links(from_card_id);
+  CREATE INDEX card_links_to ON card_links(to_card_id);
+
+  CREATE TABLE review_items (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+    front TEXT NOT NULL,
+    fsrs TEXT NOT NULL,
+    due_at INTEGER NOT NULL
+  );
+  CREATE INDEX review_items_due ON review_items(due_at);
+
+  CREATE TABLE review_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    rating INTEGER NOT NULL,
+    reviewed_at INTEGER NOT NULL
+  );
+  `,
+];
+
+export async function migrateDatabase(db: SQLiteDatabase) {
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  let version = row?.user_version ?? 0;
+
+  while (version < MIGRATIONS.length) {
+    const sql = MIGRATIONS[version];
+    const next = version + 1;
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(sql);
+      await db.execAsync(`PRAGMA user_version = ${next}`);
+    });
+    version = next;
+  }
+}

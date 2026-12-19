@@ -289,6 +289,17 @@ iPhone の Claude アプリ
 **Q. Expo Go ではダメなの？**
 序盤の画面づくりだけなら Expo Go でも動く。ただし OCR や Skia など Expo Go に入っていない機能を使い始めた時点で開発用ビルドが必要になり、EAS Update でネット越しに確認する流れも開発用ビルドが前提。最初から開発用ビルドに統一したほうが迷わない。
 
+**Expo Go で動かす方法**（開発用ビルドがまだないとき）
+
+1. iPhone に App Store から「Expo Go」を入れる（SDK 58 対応版）。
+2. PC で次を実行し、表示された QR コードを iPhone のカメラで読む。
+   ```bash
+   npm run start:go
+   ```
+   - `expo-dev-client` が入っているため、素の `npx expo start` だと開発用ビルド向けの QR になる。`--go` で Expo Go 向けに切り替えている。
+   - 同じ Wi-Fi にいない（外出先など）ときは `npm run start:go:tunnel`。
+3. ネイティブ機能（OCR・Skia など Expo Go に無いもの）を入れた時点で Expo Go では動かなくなる。そこからは開発用ビルドを使う。
+
 **Q. EAS Update の更新が iPhone に来ない**
 - GitHub Actions の「EAS Update」が成功しているか確認。
 - ネイティブ層が変わっていて（フィンガープリントが違う）、今の開発用ビルドとは互換性がない可能性がある → `eas build --profile development --platform ios` で作り直す。

@@ -1,0 +1,238 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { CardItem } from '@/components/card-item';
+import { OptionSheet } from '@/components/option-sheet';
+import { ThemedText } from '@/components/themed-text';
+import { ACCENT, Button, Chip, EmptyState, Panel, StackScreen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { deleteBook, getBook, listCardsForBook, updateBookStatus } from '@/db/queries';
+import { BOOK_STATUSES, bookStatusLabel, CARD_TYPES, type Book, type BookStatus, type CardType } from '@/db/types';
+import { useDbQuery } from '@/hooks/use-db-query';
+import { coverColor } from '@/lib/cover';
+import { REFLECTION_LABEL, REFLECTION_PROMPTS } from '@/lib/prompts';
+
+export default function BookDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const bookId = Number(id);
+  const { data, reload, db } = useDbQuery(async (db) => ({
+    book: await getBook(db, bookId),
+    cards: await listCardsForBook(db, bookId),
+  }));
+  const [filter, setFilter] = useState<CardType | 'all'>('all');
+  const [choosingStatus, setChoosingStatus] = useState(false);
+
+  if (!data) return null;
+  const { book, cards } = data;
+  if (!book) {
+    return (
+      <StackScreen>
+        <EmptyState title="本が見つかりません" description="削除された可能性があります。" />
+      </StackScreen>
+    );
+  }
+
+  const reflections = cards
+    .filter((c) => c.prompt && isReflection(c.prompt))
+    .sort((a, b) => a.created_at - b.created_at);
+  const visible = filter === 'all' ? cards : cards.filter((c) => c.type === filter);
+
+  const changeStatus = async (status: BookStatus) => {
+    setChoosingStatus(false);
+    if (status === book.status) return;
+    await updateBookStatus(db, bookId, status);
+    await reload();
+    if (status === 'finished' && reflections.length === 0) {
+      Alert.alert('読了おめでとうございます', '5つの問いで、この本をふりかえりませんか？', [
+        { text: 'あとで', style: 'cancel' },
+        { text: 'ふりかえる', onPress: () => openReflect(bookId) },
+      ]);
+    }
+  };
+
+  const confirmDelete = () => {
+    Alert.alert('この本を削除しますか？', 'この本のカードと復習データもすべて削除されます。元に戻せません。', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteBook(db, bookId);
+          router.back();
+        },
+      },
+    ]);
+  };
+
+  // 削除のような滅多に使わない操作は右上の「…」にまとめる
+  const openMenu = () => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['この本を削除', 'キャンセル'], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+        (index) => {
+          if (index === 0) confirmDelete();
+        },
+      );
+    } else {
+      Alert.alert(book.title, undefined, [
+        { text: 'キャンセル', style: 'cancel' },
+        { text: 'この本を削除', style: 'destructive', onPress: confirmDelete },
+      ]);
+    }
+  };
+
+  return (
+    <StackScreen
+      footer={
+        <Button
+          label="記録"
+          onPress={() => router.push({ pathname: '/card/new', params: { bookId: String(bookId) } })}
+        />
+      }>
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => (
+            <Pressable
+              onPress={openMenu}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="その他のメニュー"
+              style={styles.menuButton}>
+              <ThemedText style={styles.menuIcon}>•••</ThemedText>
+            </Pressable>
+          ),
+        }}
+      />
+
+      <View style={styles.header}>
+        <View style={[styles.cover, { backgroundColor: coverColor(book.title) }]} />
+        <View style={styles.headerBody}>
+          <ThemedText style={styles.title}>{book.title}</ThemedText>
+          {book.author ? <ThemedText themeColor="textSecondary">{book.author}</ThemedText> : null}
+          <Pressable
+            onPress={() => setChoosingStatus(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`ステータス: ${bookStatusLabel(book.status)}。タップして変更`}
+            style={({ pressed }) => [styles.statusPill, { opacity: pressed ? 0.7 : 1 }]}>
+            <ThemedText type="smallBold" style={styles.statusPillText}>
+              {bookStatusLabel(book.status)} ▾
+            </ThemedText>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* 選択肢は画面に重ねて出すので、下の要素はずれない */}
+      <OptionSheet
+        visible={choosingStatus}
+        title="ステータスを変更"
+        options={BOOK_STATUSES}
+        selected={book.status}
+        onSelect={changeStatus}
+        onClose={() => setChoosingStatus(false)}
+      />
+
+      <ThemedText type="small" themeColor="textSecondary">
+        {metaLine(book, cards.length)}
+      </ThemedText>
+
+      {book.status === 'finished' ? (
+        <Panel>
+          <ThemedText type="smallBold">{REFLECTION_LABEL}</ThemedText>
+          {reflections.length > 0 ? (
+            reflections.map((c) => (
+              <View key={c.id} style={styles.reflection}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {c.prompt}
+                </ThemedText>
+                <ThemedText>{c.body}</ThemedText>
+              </View>
+            ))
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              5つの問いに答えて、この本を自分の言葉でまとめましょう。
+            </ThemedText>
+          )}
+          <Button
+            small
+            variant="secondary"
+            label={reflections.length > 0 ? 'ふりかえりを追加' : 'ふりかえる'}
+            style={styles.alignStart}
+            onPress={() => openReflect(bookId)}
+          />
+        </Panel>
+      ) : null}
+
+      {/* 種類の絞り込みは横スクロール（画面からはみ出さない） */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filters}>
+        <Chip label={`すべて ${cards.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+        {CARD_TYPES.map((t) => (
+          <Chip
+            key={t.value}
+            label={`${t.label} ${cards.filter((c) => c.type === t.value).length}`}
+            color={t.color}
+            selected={filter === t.value}
+            onPress={() => setFilter(t.value)}
+          />
+        ))}
+      </ScrollView>
+
+      {visible.length === 0 ? (
+        <EmptyState
+          title="カードがありません"
+          description="下の「記録」から、引用・気づき・疑問・実践を数秒で残せます。"
+        />
+      ) : (
+        visible.map((card) => <CardItem key={card.id} card={card} />)
+      )}
+    </StackScreen>
+  );
+}
+
+function openReflect(bookId: number) {
+  router.push({ pathname: '/book/reflect', params: { bookId: String(bookId) } });
+}
+
+function isReflection(prompt: string) {
+  return (REFLECTION_PROMPTS as readonly string[]).includes(prompt);
+}
+
+function formatDate(ms: number) {
+  return new Date(ms).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+}
+
+function metaLine(book: Book, cardCount: number) {
+  const parts = [`カード ${cardCount}枚`];
+  if (book.status === 'finished' && book.finished_at) parts.push(`${formatDate(book.finished_at)} 読了`);
+  else parts.push(`${formatDate(book.created_at)} 登録`);
+  return parts.join(' ・ ');
+}
+
+const styles = StyleSheet.create({
+  menuButton: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  menuIcon: { fontSize: 16, letterSpacing: 1, fontWeight: 700 },
+  header: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-end' },
+  cover: { width: 60, height: 86, borderRadius: 6 },
+  headerBody: { flex: 1, gap: 2 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: 700 },
+  statusPill: {
+    alignSelf: 'flex-start',
+    marginTop: Spacing.one,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: ACCENT,
+    backgroundColor: 'rgba(32,138,239,0.15)',
+  },
+  statusPillText: { color: ACCENT },
+  filterScroll: { marginHorizontal: -Spacing.three, flexGrow: 0 },
+  filters: { gap: Spacing.two, paddingHorizontal: Spacing.three },
+  reflection: { gap: 2 },
+  alignStart: { alignSelf: 'flex-start' },
+});

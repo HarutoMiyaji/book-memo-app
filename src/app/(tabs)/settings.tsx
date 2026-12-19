@@ -1,0 +1,90 @@
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { CardItem } from '@/components/card-item';
+import { ThemedText } from '@/components/themed-text';
+import { EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { getOverallStats, getReviewStreak, searchCards } from '@/db/queries';
+import type { CardRow } from '@/db/types';
+import { useDbQuery } from '@/hooks/use-db-query';
+
+/** 検索と記録の統計。バックアップや問いかけ設定は今後ここに追加する */
+export default function SettingsScreen() {
+  const db = useSQLiteContext();
+  const { data: stats } = useDbQuery(async (db) => ({
+    ...(await getOverallStats(db)),
+    streak: await getReviewStreak(db),
+  }));
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<CardRow[] | null>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const rows = await searchCards(db, q);
+      if (!cancelled) setResults(rows);
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [db, query]);
+
+  // 検索語を消したら、結果ではなく統計を表示する
+  const shownResults = query.trim() ? results : null;
+
+  return (
+    <TabScreen title="検索・記録">
+      <Field
+        value={query}
+        onChangeText={setQuery}
+        placeholder="すべての本・カードを検索"
+        clearButtonMode="while-editing"
+        returnKeyType="search"
+      />
+
+      {shownResults ? (
+        <Section title={`検索結果（${shownResults.length}）`}>
+          {shownResults.length === 0 ? (
+            <EmptyState title="見つかりませんでした" description="別のことばで探してみてください。" />
+          ) : (
+            shownResults.map((card) => <CardItem key={card.id} card={card} showBook />)
+          )}
+        </Section>
+      ) : (
+        <Section title="これまでの記録">
+          <View style={styles.grid}>
+            <Stat label="登録した本" value={stats?.books ?? 0} />
+            <Stat label="読了" value={stats?.finished ?? 0} />
+            <Stat label="カード" value={stats?.cards ?? 0} />
+            <Stat label="復習の連続日数" value={stats?.streak ?? 0} />
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            データはこの端末の中だけに保存されています。
+          </ThemedText>
+        </Section>
+      )}
+    </TabScreen>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <Panel style={styles.stat}>
+      <ThemedText style={styles.statValue}>{value}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </Panel>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  stat: { flexBasis: '47%', flexGrow: 1, alignItems: 'center', gap: 0 },
+  statValue: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
+});

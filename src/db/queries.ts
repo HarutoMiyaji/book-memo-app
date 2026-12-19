@@ -1,0 +1,321 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { deserializeCard, getScheduler, serializeCard, type GradeRating } from '@/lib/fsrs';
+
+import type {
+  Book,
+  BookStatus,
+  BookWithCount,
+  Card,
+  CardRow,
+  CardType,
+  LinkedCard,
+} from './types';
+
+const CARD_ROW_SELECT = `
+  SELECT c.*, b.title AS book_title,
+    CASE WHEN r.card_id IS NULL THEN 0 ELSE 1 END AS starred
+  FROM cards c
+  JOIN books b ON b.id = c.book_id
+  LEFT JOIN review_items r ON r.card_id = c.id
+`;
+
+// ---- 本 ----
+
+export function listBooks(db: SQLiteDatabase) {
+  return db.getAllAsync<BookWithCount>(`
+    SELECT b.*, (SELECT COUNT(*) FROM cards c WHERE c.book_id = b.id) AS card_count
+    FROM books b
+    ORDER BY b.updated_at DESC
+  `);
+}
+
+export function getBook(db: SQLiteDatabase, id: number) {
+  return db.getFirstAsync<Book>('SELECT * FROM books WHERE id = ?', id);
+}
+
+export async function createBook(
+  db: SQLiteDatabase,
+  input: { title: string; author: string; status: BookStatus },
+) {
+  const now = Date.now();
+  const result = await db.runAsync(
+    `INSERT INTO books (title, author, status, created_at, updated_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    input.title,
+    input.author,
+    input.status,
+    now,
+    now,
+    input.status === 'finished' ? now : null,
+  );
+  return result.lastInsertRowId;
+}
+
+export async function updateBookStatus(db: SQLiteDatabase, id: number, status: BookStatus) {
+  const now = Date.now();
+  // 読了にした日を記録する。読了以外に戻したら読了日は消す
+  await db.runAsync(
+    `UPDATE books SET status = ?, updated_at = ?,
+       finished_at = CASE WHEN ? = 'finished' THEN COALESCE(finished_at, ?) ELSE NULL END
+     WHERE id = ?`,
+    status,
+    now,
+    status,
+    now,
+    id,
+  );
+}
+
+export async function deleteBook(db: SQLiteDatabase, id: number) {
+  await db.runAsync('DELETE FROM books WHERE id = ?', id);
+}
+
+async function touchBook(db: SQLiteDatabase, bookId: number) {
+  await db.runAsync('UPDATE books SET updated_at = ? WHERE id = ?', Date.now(), bookId);
+}
+
+// ---- カード ----
+
+export function listCardsForBook(db: SQLiteDatabase, bookId: number) {
+  return db.getAllAsync<CardRow>(
+    `${CARD_ROW_SELECT} WHERE c.book_id = ? ORDER BY c.created_at DESC`,
+    bookId,
+  );
+}
+
+export function getCard(db: SQLiteDatabase, id: number) {
+  return db.getFirstAsync<CardRow>(`${CARD_ROW_SELECT} WHERE c.id = ?`, id);
+}
+
+/** その本で最後に記録したページ（次の記録の初期値にする） */
+export async function getLastPage(db: SQLiteDatabase, bookId: number) {
+  const row = await db.getFirstAsync<{ page: number | null }>(
+    'SELECT page FROM cards WHERE book_id = ? AND page IS NOT NULL ORDER BY created_at DESC LIMIT 1',
+    bookId,
+  );
+  return row?.page ?? null;
+}
+
+export async function createCard(
+  db: SQLiteDatabase,
+  input: {
+    bookId: number;
+    type: CardType;
+    body: string;
+    page: number | null;
+    prompt?: string | null;
+    /** 問いかけへの回答なら、元のカードとリンクする */
+    linkFrom?: { cardId: number; label: string };
+  },
+) {
+  const now = Date.now();
+  let id = 0;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      `INSERT INTO cards (book_id, type, body, page, prompt, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      input.bookId,
+      input.type,
+      input.body,
+      input.page,
+      input.prompt ?? null,
+      now,
+      now,
+    );
+    id = result.lastInsertRowId;
+    if (input.linkFrom) {
+      await db.runAsync(
+        'INSERT INTO card_links (from_card_id, to_card_id, label) VALUES (?, ?, ?)',
+        input.linkFrom.cardId,
+        id,
+        input.linkFrom.label,
+      );
+    }
+    await touchBook(db, input.bookId);
+  });
+  return id;
+}
+
+export async function updateCardBody(db: SQLiteDatabase, id: number, body: string) {
+  await db.runAsync('UPDATE cards SET body = ?, updated_at = ? WHERE id = ?', body, Date.now(), id);
+}
+
+export async function deleteCard(db: SQLiteDatabase, id: number) {
+  await db.runAsync('DELETE FROM cards WHERE id = ?', id);
+}
+
+export function listLinkedCards(db: SQLiteDatabase, cardId: number) {
+  return db.getAllAsync<LinkedCard>(
+    `
+    SELECT * FROM (
+      ${CARD_ROW_SELECT.replace('SELECT c.*', "SELECT c.*, l.label AS label, 'from' AS direction")}
+      JOIN card_links l ON l.to_card_id = c.id
+      WHERE l.from_card_id = ?
+      UNION ALL
+      ${CARD_ROW_SELECT.replace('SELECT c.*', "SELECT c.*, l.label AS label, 'to' AS direction")}
+      JOIN card_links l ON l.from_card_id = c.id
+      WHERE l.to_card_id = ?
+    ) ORDER BY created_at ASC
+    `,
+    cardId,
+    cardId,
+  );
+}
+
+/** すでに回答済みの問い（同じ問いを繰り返し出さないため） */
+export async function listAnsweredPrompts(db: SQLiteDatabase, cardId: number) {
+  const rows = await db.getAllAsync<{ prompt: string }>(
+    `SELECT c.prompt FROM card_links l JOIN cards c ON c.id = l.to_card_id
+     WHERE l.from_card_id = ? AND c.prompt IS NOT NULL`,
+    cardId,
+  );
+  return new Set(rows.map((r) => r.prompt));
+}
+
+export function searchCards(db: SQLiteDatabase, query: string) {
+  const like = `%${query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  return db.getAllAsync<CardRow>(
+    `${CARD_ROW_SELECT}
+     WHERE c.body LIKE ? ESCAPE '\\' OR c.prompt LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\' OR b.author LIKE ? ESCAPE '\\'
+     ORDER BY c.updated_at DESC LIMIT 100`,
+    like,
+    like,
+    like,
+    like,
+  );
+}
+
+// ---- 復習 ----
+
+/** 復習カードの表面（問い）の下書き */
+export function draftReviewFront(card: Pick<Card, 'type' | 'body' | 'prompt'>, bookTitle: string) {
+  if (card.prompt) return `『${bookTitle}』を読んで、「${card.prompt}」への自分の答えは？`;
+  switch (card.type) {
+    case 'quote':
+      return `『${bookTitle}』で、著者はどんな言葉を書いていた？`;
+    case 'question':
+      return `『${bookTitle}』を読んで抱いた疑問は？ いまの仮の答えは？`;
+    case 'action':
+      return `『${bookTitle}』から、何を実践しようと決めた？`;
+    default:
+      return `『${bookTitle}』を読んで、どんな気づきがあった？`;
+  }
+}
+
+export async function starCard(db: SQLiteDatabase, cardId: number) {
+  const card = await getCard(db, cardId);
+  if (!card) return;
+  const scheduler = await getScheduler();
+  const now = new Date();
+  const fsrs = scheduler.newCard({ now });
+  await db.runAsync(
+    'INSERT OR IGNORE INTO review_items (card_id, front, fsrs, due_at) VALUES (?, ?, ?, ?)',
+    cardId,
+    draftReviewFront(card, card.book_title),
+    serializeCard(fsrs),
+    fsrs.dueAt.getTime(),
+  );
+}
+
+export async function unstarCard(db: SQLiteDatabase, cardId: number) {
+  await db.runAsync('DELETE FROM review_items WHERE card_id = ?', cardId);
+}
+
+export type ReviewRow = CardRow & { front: string; fsrs: string; due_at: number };
+
+export function listDueReviews(db: SQLiteDatabase, limit = 20) {
+  return db.getAllAsync<ReviewRow>(
+    `
+    SELECT c.*, b.title AS book_title, 1 AS starred, r.front, r.fsrs, r.due_at
+    FROM review_items r
+    JOIN cards c ON c.id = r.card_id
+    JOIN books b ON b.id = c.book_id
+    WHERE r.due_at <= ?
+    ORDER BY r.due_at ASC
+    LIMIT ?
+    `,
+    Date.now(),
+    limit,
+  );
+}
+
+export async function getReviewStats(db: SQLiteDatabase) {
+  const now = Date.now();
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const row = await db.getFirstAsync<{
+    total: number;
+    due: number;
+    reviewed_today: number;
+    next_due: number | null;
+  }>(
+    `SELECT
+       (SELECT COUNT(*) FROM review_items) AS total,
+       (SELECT COUNT(*) FROM review_items WHERE due_at <= ?) AS due,
+       (SELECT COUNT(*) FROM review_logs WHERE reviewed_at >= ?) AS reviewed_today,
+       (SELECT MIN(due_at) FROM review_items WHERE due_at > ?) AS next_due`,
+    now,
+    startOfDay.getTime(),
+    now,
+  );
+  return row ?? { total: 0, due: 0, reviewed_today: 0, next_due: null };
+}
+
+export async function updateReviewFront(db: SQLiteDatabase, cardId: number, front: string) {
+  await db.runAsync('UPDATE review_items SET front = ? WHERE card_id = ?', front, cardId);
+}
+
+export async function gradeReview(db: SQLiteDatabase, cardId: number, rating: GradeRating) {
+  const row = await db.getFirstAsync<{ fsrs: string }>(
+    'SELECT fsrs FROM review_items WHERE card_id = ?',
+    cardId,
+  );
+  if (!row) return;
+  const scheduler = await getScheduler();
+  const now = new Date();
+  const result = scheduler.review({ card: deserializeCard(row.fsrs), grade: rating, now });
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE review_items SET fsrs = ?, due_at = ? WHERE card_id = ?',
+      serializeCard(result.card),
+      result.card.dueAt.getTime(),
+      cardId,
+    );
+    await db.runAsync(
+      'INSERT INTO review_logs (card_id, rating, reviewed_at) VALUES (?, ?, ?)',
+      cardId,
+      rating,
+      now.getTime(),
+    );
+  });
+}
+
+/** 連続して復習した日数（今日まだなら昨日までを数える） */
+export async function getReviewStreak(db: SQLiteDatabase) {
+  const rows = await db.getAllAsync<{ day: string }>(
+    `SELECT DISTINCT date(reviewed_at / 1000, 'unixepoch', 'localtime') AS day
+     FROM review_logs ORDER BY day DESC LIMIT 400`,
+  );
+  const days = new Set(rows.map((r) => r.day));
+  const cursor = new Date();
+  const key = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (!days.has(key(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (days.has(key(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+export async function getOverallStats(db: SQLiteDatabase) {
+  const row = await db.getFirstAsync<{ books: number; finished: number; cards: number }>(
+    `SELECT
+       (SELECT COUNT(*) FROM books) AS books,
+       (SELECT COUNT(*) FROM books WHERE status = 'finished') AS finished,
+       (SELECT COUNT(*) FROM cards) AS cards`,
+  );
+  return row ?? { books: 0, finished: 0, cards: 0 };
+}

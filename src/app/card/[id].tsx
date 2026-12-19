@@ -1,0 +1,271 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+
+import { CardItem, CardTypeBadge } from '@/components/card-item';
+import { ThemedText } from '@/components/themed-text';
+import { ACCENT, Button, Field, Panel, Section, StackScreen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import {
+  createCard,
+  deleteCard,
+  getCard,
+  listAnsweredPrompts,
+  listLinkedCards,
+  starCard,
+  unstarCard,
+  updateCardBody,
+} from '@/db/queries';
+import { useDbQuery } from '@/hooks/use-db-query';
+import { PROMPTS, type Prompt } from '@/lib/prompts';
+
+export default function CardDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const cardId = Number(id);
+  const { data, reload, db } = useDbQuery(async (db) => ({
+    card: await getCard(db, cardId),
+    links: await listLinkedCards(db, cardId),
+    answered: await listAnsweredPrompts(db, cardId),
+  }));
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [activePrompt, setActivePrompt] = useState<Prompt | null>(null);
+  const [answer, setAnswer] = useState('');
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+
+  if (!data) return null;
+  const { card, links, answered } = data;
+  if (!card) {
+    return (
+      <StackScreen>
+        <ThemedText themeColor="textSecondary">カードが見つかりません。</ThemedText>
+      </StackScreen>
+    );
+  }
+
+  // 同じ問いは繰り返さない。スキップした問いもこの画面では出さない
+  const prompts = PROMPTS[card.type].filter((p) => !answered.has(p.text) && !skipped.has(p.text));
+
+  const setStarred = async (value: boolean) => {
+    if (value) await starCard(db, cardId);
+    else await unstarCard(db, cardId);
+    await reload();
+  };
+
+  const startEdit = () => {
+    setDraft(card.body);
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (!draft.trim()) return;
+    await updateCardBody(db, cardId, draft.trim());
+    setEditing(false);
+    await reload();
+  };
+
+  const saveAnswer = async () => {
+    if (!activePrompt || !answer.trim()) return;
+    await createCard(db, {
+      bookId: card.book_id,
+      type: activePrompt.answerType,
+      body: answer.trim(),
+      page: card.page,
+      prompt: activePrompt.text,
+      linkFrom: { cardId, label: activePrompt.label },
+    });
+    setActivePrompt(null);
+    setAnswer('');
+    await reload();
+  };
+
+  const confirmDelete = () => {
+    Alert.alert('このカードを削除しますか？', '復習データとつながりも削除されます。元に戻せません。', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteCard(db, cardId);
+          router.back();
+        },
+      },
+    ]);
+  };
+
+  // 編集・削除は右上の「…」にまとめる
+  const openMenu = () => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['編集', 'このカードを削除', 'キャンセル'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        (index) => {
+          if (index === 0) startEdit();
+          if (index === 1) confirmDelete();
+        },
+      );
+    } else {
+      Alert.alert('カード', undefined, [
+        { text: 'キャンセル', style: 'cancel' },
+        { text: '編集', onPress: startEdit },
+        { text: '削除', style: 'destructive', onPress: confirmDelete },
+      ]);
+    }
+  };
+
+  return (
+    <StackScreen>
+      <Stack.Screen
+        options={{
+          title: card.book_title,
+          headerRight: () => (
+            <Pressable
+              onPress={openMenu}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="その他のメニュー"
+              style={styles.menuButton}>
+              <ThemedText style={styles.menuIcon}>•••</ThemedText>
+            </Pressable>
+          ),
+        }}
+      />
+
+      {/* カード本体: 種類・ページ・日付を1行にまとめ、本文を大きく */}
+      <Panel style={styles.cardPanel}>
+        <View style={styles.meta}>
+          <CardTypeBadge type={card.type} />
+          <ThemedText type="small" themeColor="textSecondary">
+            {[card.page != null ? `p.${card.page}` : null, formatDate(card.created_at)]
+              .filter(Boolean)
+              .join(' ・ ')}
+          </ThemedText>
+        </View>
+        {card.prompt ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Q. {card.prompt}
+          </ThemedText>
+        ) : null}
+        {editing ? (
+          <>
+            <Field value={draft} onChangeText={setDraft} multiline autoFocus />
+            <View style={styles.row}>
+              <Button small label="保存" onPress={saveEdit} disabled={!draft.trim()} />
+              <Button small variant="secondary" label="キャンセル" onPress={() => setEditing(false)} />
+            </View>
+          </>
+        ) : (
+          <Pressable onPress={startEdit} accessibilityRole="button" accessibilityHint="タップして本文を編集">
+            <ThemedText style={[styles.body, card.type === 'quote' && styles.quote]}>
+              {card.type === 'quote' ? `「${card.body}」` : card.body}
+            </ThemedText>
+          </Pressable>
+        )}
+      </Panel>
+
+      {/* 復習: スイッチ1つで切り替え */}
+      <Panel style={styles.reviewRow}>
+        <View style={styles.flex}>
+          <ThemedText type="smallBold">復習に出す</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            忘れかけたころに「復習」タブで出題されます
+          </ThemedText>
+        </View>
+        <Switch
+          value={card.starred === 1}
+          onValueChange={setStarred}
+          trackColor={{ true: ACCENT }}
+          accessibilityLabel="復習に出す"
+        />
+      </Panel>
+
+      {prompts.length > 0 ? (
+        <Section title="考えを深める">
+          <ThemedText type="small" themeColor="textSecondary">
+            問いに答えると、このカードにつながる新しいカードになります。
+          </ThemedText>
+          {prompts.map((p) =>
+            activePrompt?.text === p.text ? (
+              <Panel key={p.text}>
+                <ThemedText type="smallBold">{p.text}</ThemedText>
+                <Field value={answer} onChangeText={setAnswer} multiline autoFocus placeholder="答えを書く" />
+                <View style={styles.row}>
+                  <Button small label="保存" onPress={saveAnswer} disabled={!answer.trim()} />
+                  <Button
+                    small
+                    variant="secondary"
+                    label="やめる"
+                    onPress={() => {
+                      setActivePrompt(null);
+                      setAnswer('');
+                    }}
+                  />
+                </View>
+              </Panel>
+            ) : (
+              <Panel key={p.text} style={styles.promptRow}>
+                <Pressable
+                  style={styles.promptText}
+                  onPress={() => {
+                    setActivePrompt(p);
+                    setAnswer('');
+                  }}
+                  accessibilityRole="button"
+                  accessibilityHint="タップして答える">
+                  <ThemedText style={styles.flex}>{p.text}</ThemedText>
+                  <ThemedText themeColor="textSecondary">›</ThemedText>
+                </Pressable>
+                <Pressable
+                  hitSlop={6}
+                  onPress={() => setSkipped((s) => new Set(s).add(p.text))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`「${p.text}」をスキップ`}
+                  style={styles.skip}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    ✕
+                  </ThemedText>
+                </Pressable>
+              </Panel>
+            ),
+          )}
+        </Section>
+      ) : null}
+
+      {links.length > 0 ? (
+        <Section title={`つながっているカード（${links.length}）`}>
+          {links.map((l) => (
+            <CardItem
+              key={`${l.direction}-${l.id}`}
+              card={l}
+              label={l.direction === 'from' ? (l.label ?? '関連') : `${l.label ?? '関連'}の元`}
+            />
+          ))}
+        </Section>
+      ) : null}
+    </StackScreen>
+  );
+}
+
+function formatDate(ms: number) {
+  return new Date(ms).toLocaleDateString('ja-JP');
+}
+
+const styles = StyleSheet.create({
+  menuButton: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  menuIcon: { fontSize: 16, letterSpacing: 1, fontWeight: 700 },
+  cardPanel: { padding: Spacing.three, gap: Spacing.two },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  body: { fontSize: 20, lineHeight: 30 },
+  quote: { fontStyle: 'italic' },
+  row: { flexDirection: 'row', gap: Spacing.two },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  flex: { flex: 1, gap: 2 },
+  promptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 0 },
+  promptText: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    gap: Spacing.two,
+  },
+  skip: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
+});
