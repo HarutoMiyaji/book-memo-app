@@ -28,12 +28,24 @@ async function fetchJson(url: string) {
   }
 }
 
-/** 「著者名／著」「山田太郎 著」などの役割表記を取り除く */
-function cleanAuthor(author: string) {
-  return author
+/**
+ * openBD の著者表記を読みやすくする。
+ * 例: 「Meyberg,Kurt Vachenauer,Peter 高見,穎郎,1928-」→「Kurt Meyberg、Peter Vachenauer、高見穎郎」
+ * - 人はスペース区切り、各人は「姓,名[,生没年]」
+ * - 「著」「訳」などの役割表記と生没年を取り除く
+ */
+export function cleanAuthor(author: string) {
+  const people = author
     .replace(/[／/]?\s*(著|編|訳|作|文|絵|監修|編著|共著)(?=$|[,、\s])/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .split(/[\s、]+/)
+    .map((person) => {
+      const parts = person.split(',').filter((p) => p && !/^\d{3,4}-?(\d{3,4})?$/.test(p));
+      if (parts.length < 2) return parts[0] ?? '';
+      const [family, given] = parts;
+      return /^[\p{Script=Latin}.'-]+$/u.test(family + given) ? `${given} ${family}` : `${family}${given}`;
+    })
+    .filter(Boolean);
+  return people.join('、');
 }
 
 /** openBD（日本の本に強い）→ Google Books → Open Library の順に調べる */
