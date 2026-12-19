@@ -24,7 +24,11 @@ export type Book = {
   cover: string | null;
 };
 
-export type BookWithCount = Book & { card_count: number };
+export type BookWithCount = Book & {
+  card_count: number;
+  /** その本のカードに付いたタグ（空白区切り） */
+  tags: string | null;
+};
 
 export type CardType = 'quote' | 'insight' | 'question' | 'action';
 

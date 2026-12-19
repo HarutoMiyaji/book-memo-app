@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Dimensions, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -38,7 +38,9 @@ export function OptionSheet<T extends string>({
           <ThemedText type="smallBold" themeColor="textSecondary" style={styles.title}>
             {title}
           </ThemedText>
-          <View style={styles.options}>
+          <ScrollView
+            style={{ maxHeight: Dimensions.get('window').height * 0.6 }}
+            contentContainerStyle={styles.options}>
             {options.map((o) => {
               const isSelected = o.value === selected;
               return (
@@ -61,7 +63,7 @@ export function OptionSheet<T extends string>({
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
           <Pressable
             onPress={onClose}
             accessibilityRole="button"

@@ -26,7 +26,10 @@ const CARD_ROW_SELECT = `
 
 export function listBooks(db: SQLiteDatabase) {
   return db.getAllAsync<BookWithCount>(`
-    SELECT b.*, (SELECT COUNT(*) FROM cards c WHERE c.book_id = b.id) AS card_count
+    SELECT b.*, (SELECT COUNT(*) FROM cards c WHERE c.book_id = b.id) AS card_count,
+      (SELECT REPLACE(GROUP_CONCAT(DISTINCT t.name), ',', ' ')
+       FROM cards c JOIN card_tags ct ON ct.card_id = c.id JOIN tags t ON t.id = ct.tag_id
+       WHERE c.book_id = b.id) AS tags
     FROM books b
     ORDER BY b.updated_at DESC
   `);
