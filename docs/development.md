@@ -8,6 +8,56 @@
 
 ---
 
+## 0. 当面の開発方法（Remote Control ＋ Expo Go）
+
+Apple Developer Program に登録するまでは、開発用ビルドを使わず **Expo Go** で開発する。
+
+### 構成
+
+```
+iPhone の Claude アプリ ──Remote Control──▶ Mac（または家の Windows）の Claude Code
+                                             └ npx expo start（開発サーバー）
+iPhone の Expo Go ───────────────────────────▶ 開発サーバーに接続して動作確認
+```
+
+### 手順
+
+1. Mac（または Windows）でこのリポジトリのフォルダに移動し、Remote Control を起動する。
+   ```bash
+   claude remote-control
+   ```
+   （Claude デスクトップアプリの場合は設定 → Claude Code → Remote Control からフォルダを共有）
+2. iPhone の Claude アプリから、そのセッションを開いて指示する。
+3. 開発サーバーを起動する（Claude に頼んでもよい）。
+   - 同じ Wi-Fi にいるとき:
+     ```bash
+     npm run start:go
+     ```
+   - 外出先など、iPhone と別のネットワークにいるとき（トンネル経由）:
+     ```bash
+     npm run start:go:tunnel
+     ```
+4. 表示された QR コード（または `exp://` の URL）を iPhone のカメラで読み、Expo Go で開く。
+   - Remote Control 越しで QR が見づらいときは、表示された `exp://...` の URL を Claude に教えてもらい、
+     Expo Go の「Enter URL manually」に入力する。
+5. コードが変わると Expo Go の画面に自動で反映される。
+
+### 注意点
+
+- `expo-dev-client` が入っているため、`npx expo start` だけだと開発用ビルド向けに起動する。Expo Go では必ず
+  `--go` 付き（`npm run start:go`）で起動する。
+- **Expo Go に入っていないネイティブ機能は使えない。** この期間は Expo Go 同梱のモジュールだけで作る。
+  - 使える: expo-sqlite、expo-camera（バーコード読み取り含む）、ローカル通知、react-native-reanimated、
+    react-native-gesture-handler、react-native-skia など
+  - 使えない: 日本語 OCR（ML Kit / Vision）などの独自ネイティブモジュール → 開発用ビルドに移行してから実装する
+  - 使えるかどうかは、追加前に Expo のドキュメントで「Expo Go」対応の記載を確認する。
+- Expo Go は最新の Expo SDK にしか対応しない。App Store の Expo Go が対応する SDK とこのプロジェクトの
+  SDK（`package.json` の `expo`）がずれたら、SDK を上げる。
+- 開発サーバーを動かすマシン（Mac / Windows）が起動している必要がある。外出先から使うなら、家の Windows を
+  スリープしない設定にして Remote Control を起動しておく。
+
+---
+
 ## 1. まず理解しておくこと：アプリの「2つの層」
 
 Expo のアプリは、2つの層でできている。
@@ -78,15 +128,22 @@ npm で追加するライブラリには2種類ある。
    ```bash
    fnm install --lts && fnm default lts-latest
    ```
-   （シェルの設定ファイルに `eval "$(fnm env --use-on-cd)"` を追加）
+   ```bash
+   echo 'eval "$(fnm env --use-on-cd --shell zsh)"' >> ~/.zshrc && source ~/.zshrc
+   ```
+   `which node` が `/usr/local/bin/node` 以外（fnm の場所）を指していれば成功。
+   すでに公式インストーラーで Node.js を入れている場合も、そのままで fnm 側が優先される。
 4. **Git** と **Watchman**（ファイル変更の監視を速くする）
    ```bash
    brew install git watchman
    ```
-5. **EAS CLI**
+5. **EAS CLI**: インストール不要。`npx eas-cli@latest <コマンド>` で毎回最新版を使う（Expo 推奨）。
+   短く `eas` と打てるように別名を登録しておく。
    ```bash
-   npm install -g eas-cli
+   echo "alias eas='npx eas-cli@latest'" >> ~/.zshrc && source ~/.zshrc
    ```
+   > `npm install -g eas-cli` は、Node.js を公式インストーラーで入れている場合（`/usr/local` に入っている場合）、
+   > `EACCES: permission denied` になる。`sudo` で入れるのは避けること。
 6. **エディタ**: VS Code ＋ 拡張機能「Expo Tools」（リポジトリを開くとおすすめに出る）
 7. **Claude Code**（ターミナル版またはデスクトップアプリ）
 
