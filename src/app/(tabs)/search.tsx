@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CardItem } from '@/components/card-item';
+import { GoalCard } from '@/components/goal-card';
+import { MonthlyChart } from '@/components/monthly-chart';
 import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
@@ -13,16 +15,29 @@ import { getOverallStats, getReviewStreak, listTags, searchCards } from '@/db/qu
 import type { CardRow } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { buildAchievements, countUnlocked } from '@/domain/achievements';
+import { goalProgress } from '@/domain/goal';
+import { monthlyCounts } from '@/domain/monthly';
+import { getReadingGoal } from '@/lib/reading-goal';
 
 /** 検索・記録の統計・タグ一覧 */
 export default function SearchScreen() {
   const db = useSQLiteContext();
-  const { data: stats } = useDbQuery(async (db) => ({
-    ...(await getOverallStats(db)),
-    streak: await getReviewStreak(db),
-    tags: await listTags(db),
-    achievements: countUnlocked(buildAchievements(await getAchievementSource(db))),
-  }));
+  const year = new Date().getFullYear();
+  const { data: stats } = useDbQuery(async (db) => {
+    const source = await getAchievementSource(db);
+    const goal = getReadingGoal(year);
+    return {
+      ...(await getOverallStats(db)),
+      streak: await getReviewStreak(db),
+      tags: await listTags(db),
+      achievements: countUnlocked(buildAchievements(source)),
+      goal: goal ? goalProgress(goal, source.finished) : null,
+      monthly: [
+        { key: 'finished', label: '読了', unit: '冊', color: '#3c87f7', months: monthlyCounts(source.finished) },
+        { key: 'cards', label: 'カード', unit: '枚', color: '#2fa36b', months: monthlyCounts(source.cards) },
+      ],
+    };
+  });
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CardRow[] | null>(null);
 
@@ -63,6 +78,7 @@ export default function SearchScreen() {
         </Section>
       ) : (
         <Section title="これまでの記録">
+          {stats ? <GoalCard year={year} progress={stats.goal} /> : null}
           <View style={styles.grid}>
             <Stat label="登録した本" value={stats?.books ?? 0} />
             <Stat label="読了" value={stats?.finished ?? 0} />
@@ -79,6 +95,7 @@ export default function SearchScreen() {
               </Panel>
             </Pressable>
           </Link>
+          {stats ? <MonthlyChart series={stats.monthly} /> : null}
         </Section>
       )}
 
