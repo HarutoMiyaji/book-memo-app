@@ -55,6 +55,20 @@ const MIGRATIONS: string[] = [
     reviewed_at INTEGER NOT NULL
   );
   `,
+  // v2: タグ
+  `
+  CREATE TABLE tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+  );
+
+  CREATE TABLE card_tags (
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (card_id, tag_id)
+  );
+  CREATE INDEX card_tags_tag ON card_tags(tag_id);
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

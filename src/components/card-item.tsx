@@ -55,6 +55,14 @@ export function CardItem({
           <ThemedText numberOfLines={4} style={card.type === 'quote' ? styles.quote : undefined}>
             {card.type === 'quote' ? `「${card.body}」` : card.body}
           </ThemedText>
+          {card.tags ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {card.tags
+                .split(' ')
+                .map((t) => `#${t}`)
+                .join(' ')}
+            </ThemedText>
+          ) : null}
           {showBook ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
               『{card.book_title}』

@@ -14,7 +14,9 @@ import type {
 
 const CARD_ROW_SELECT = `
   SELECT c.*, b.title AS book_title,
-    CASE WHEN r.card_id IS NULL THEN 0 ELSE 1 END AS starred
+    CASE WHEN r.card_id IS NULL THEN 0 ELSE 1 END AS starred,
+    (SELECT GROUP_CONCAT(t.name, ' ') FROM card_tags ct JOIN tags t ON t.id = ct.tag_id
+      WHERE ct.card_id = c.id) AS tags
   FROM cards c
   JOIN books b ON b.id = c.book_id
   LEFT JOIN review_items r ON r.card_id = c.id
@@ -107,6 +109,7 @@ export async function createCard(
     prompt?: string | null;
     /** 問いかけへの回答なら、元のカードとリンクする */
     linkFrom?: { cardId: number; label: string };
+    tags?: string[];
   },
 ) {
   const now = Date.now();
@@ -134,6 +137,7 @@ export async function createCard(
     }
     await touchBook(db, input.bookId);
   });
+  if (input.tags && input.tags.length > 0) await setCardTags(db, id, input.tags);
   return id;
 }
 
@@ -174,15 +178,66 @@ export async function listAnsweredPrompts(db: SQLiteDatabase, cardId: number) {
 }
 
 export function searchCards(db: SQLiteDatabase, query: string) {
-  const like = `%${query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const like = `%${query.replace(/^#/, '').replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
   return db.getAllAsync<CardRow>(
     `${CARD_ROW_SELECT}
      WHERE c.body LIKE ? ESCAPE '\\' OR c.prompt LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\' OR b.author LIKE ? ESCAPE '\\'
+       OR EXISTS (SELECT 1 FROM card_tags ct JOIN tags t ON t.id = ct.tag_id
+                  WHERE ct.card_id = c.id AND t.name LIKE ? ESCAPE '\\')
      ORDER BY c.updated_at DESC LIMIT 100`,
     like,
     like,
     like,
     like,
+    like,
+  );
+}
+
+// ---- タグ ----
+
+/** 「#習慣 脳科学、行動」のような入力をタグ名の配列にする */
+export function parseTags(input: string) {
+  const names = input
+    .split(/[\s,、，]+/)
+    .map((s) => s.replace(/^#+/, '').trim())
+    .filter(Boolean);
+  return [...new Set(names)];
+}
+
+export function splitTags(tags: string | null) {
+  return tags ? tags.split(' ').filter(Boolean) : [];
+}
+
+export async function setCardTags(db: SQLiteDatabase, cardId: number, names: string[]) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM card_tags WHERE card_id = ?', cardId);
+    for (const name of names) {
+      await db.runAsync('INSERT OR IGNORE INTO tags (name) VALUES (?)', name);
+      await db.runAsync(
+        'INSERT OR IGNORE INTO card_tags (card_id, tag_id) SELECT ?, id FROM tags WHERE name = ?',
+        cardId,
+        name,
+      );
+    }
+    // どのカードにも付いていないタグは消す
+    await db.runAsync('DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM card_tags)');
+  });
+}
+
+export function listTags(db: SQLiteDatabase) {
+  return db.getAllAsync<{ name: string; count: number }>(
+    `SELECT t.name, COUNT(ct.card_id) AS count
+     FROM tags t JOIN card_tags ct ON ct.tag_id = t.id
+     GROUP BY t.id ORDER BY count DESC, t.name ASC`,
+  );
+}
+
+export function listCardsByTag(db: SQLiteDatabase, name: string) {
+  return db.getAllAsync<CardRow>(
+    `${CARD_ROW_SELECT}
+     WHERE c.id IN (SELECT ct.card_id FROM card_tags ct JOIN tags t ON t.id = ct.tag_id WHERE t.name = ?)
+     ORDER BY b.title ASC, c.page ASC, c.created_at ASC`,
+    name,
   );
 }
 
@@ -227,7 +282,7 @@ export type ReviewRow = CardRow & { front: string; fsrs: string; due_at: number 
 export function listDueReviews(db: SQLiteDatabase, limit = 20) {
   return db.getAllAsync<ReviewRow>(
     `
-    SELECT c.*, b.title AS book_title, 1 AS starred, r.front, r.fsrs, r.due_at
+    SELECT c.*, b.title AS book_title, 1 AS starred, NULL AS tags, r.front, r.fsrs, r.due_at
     FROM review_items r
     JOIN cards c ON c.id = r.card_id
     JOIN books b ON b.id = c.book_id

@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CardItem } from '@/components/card-item';
+import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, EmptyState, Field, Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { getOverallStats, getReviewStreak, searchCards } from '@/db/queries';
+import { getOverallStats, getReviewStreak, listTags, searchCards } from '@/db/queries';
 import type { CardRow } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
 import {
@@ -22,6 +23,7 @@ export default function SettingsScreen() {
   const { data: stats } = useDbQuery(async (db) => ({
     ...(await getOverallStats(db)),
     streak: await getReviewStreak(db),
+    tags: await listTags(db),
   }));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CardRow[] | null>(null);
@@ -73,6 +75,15 @@ export default function SettingsScreen() {
           <ThemedText type="small" themeColor="textSecondary">
             データはこの端末の中だけに保存されています。
           </ThemedText>
+        </Section>
+      )}
+
+      {shownResults || !stats || stats.tags.length === 0 ? null : (
+        <Section title={`タグ（${stats.tags.length}）`}>
+          <TagList
+            names={stats.tags.map((t) => t.name)}
+            counts={Object.fromEntries(stats.tags.map((t) => [t.name, t.count]))}
+          />
         </Section>
       )}
 

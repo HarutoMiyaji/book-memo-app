@@ -49,6 +49,11 @@ export type Card = {
 };
 
 /** 一覧表示用: 本のタイトルと復習対象かどうかを含む */
-export type CardRow = Card & { book_title: string; starred: number };
+export type CardRow = Card & {
+  book_title: string;
+  starred: number;
+  /** スペース区切りのタグ名（なければ null） */
+  tags: string | null;
+};
 
 export type LinkedCard = CardRow & { label: string | null; direction: 'from' | 'to' };

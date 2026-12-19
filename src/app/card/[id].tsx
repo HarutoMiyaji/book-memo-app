@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { CardItem, CardTypeBadge } from '@/components/card-item';
+import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Field, Panel, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -12,6 +13,9 @@ import {
   getCard,
   listAnsweredPrompts,
   listLinkedCards,
+  parseTags,
+  setCardTags,
+  splitTags,
   starCard,
   unstarCard,
   updateCardBody,
@@ -32,6 +36,8 @@ export default function CardDetailScreen() {
   const [activePrompt, setActivePrompt] = useState<Prompt | null>(null);
   const [answer, setAnswer] = useState('');
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [editingTags, setEditingTags] = useState(false);
+  const [tagDraft, setTagDraft] = useState('');
 
   if (!data) return null;
   const { card, links, answered } = data;
@@ -61,6 +67,21 @@ export default function CardDetailScreen() {
     if (!draft.trim()) return;
     await updateCardBody(db, cardId, draft.trim());
     setEditing(false);
+    await reload();
+  };
+
+  const startTagEdit = () => {
+    setTagDraft(
+      splitTags(card.tags)
+        .map((t) => `#${t}`)
+        .join(' '),
+    );
+    setEditingTags(true);
+  };
+
+  const saveTags = async () => {
+    await setCardTags(db, cardId, parseTags(tagDraft));
+    setEditingTags(false);
     await reload();
   };
 
@@ -162,6 +183,33 @@ export default function CardDetailScreen() {
         )}
       </Panel>
 
+      {/* タグ */}
+      {editingTags ? (
+        <Panel>
+          <Field
+            label="タグ"
+            value={tagDraft}
+            onChangeText={setTagDraft}
+            placeholder="#習慣 #脳科学（スペース区切り）"
+            autoCapitalize="none"
+            autoFocus
+          />
+          <View style={styles.row}>
+            <Button small label="保存" onPress={saveTags} />
+            <Button small variant="secondary" label="キャンセル" onPress={() => setEditingTags(false)} />
+          </View>
+        </Panel>
+      ) : (
+        <View style={styles.tagRow}>
+          <View style={styles.flex}>
+            <TagList names={splitTags(card.tags)} />
+          </View>
+          <Pressable onPress={startTagEdit} hitSlop={8} accessibilityRole="button">
+            <ThemedText type="linkPrimary">{card.tags ? 'タグを編集' : '＋ タグを付ける'}</ThemedText>
+          </Pressable>
+        </View>
+      )}
+
       {/* 復習: スイッチ1つで切り替え */}
       <Panel style={styles.reviewRow}>
         <View style={styles.flex}>
@@ -257,6 +305,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 20, lineHeight: 30 },
   quote: { fontStyle: 'italic' },
   row: { flexDirection: 'row', gap: Spacing.two },
+  tagRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1, gap: 2 },
   promptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 0 },

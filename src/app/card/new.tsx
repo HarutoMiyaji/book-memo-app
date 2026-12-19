@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { createCard, getBook, getLastPage, starCard } from '@/db/queries';
+import { createCard, getBook, getLastPage, listTags, parseTags, starCard } from '@/db/queries';
 import { CARD_TYPES, type CardType } from '@/db/types';
 
 const PLACEHOLDERS: Record<CardType, string> = {
@@ -26,6 +26,8 @@ export default function NewCardScreen() {
   const [page, setPage] = useState('');
   const [star, setStar] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
+  const [tagText, setTagText] = useState('');
+  const [knownTags, setKnownTags] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -33,6 +35,7 @@ export default function NewCardScreen() {
       setBookTitle(book?.title ?? '');
       const last = await getLastPage(db, Number(bookId));
       if (last != null) setPage(String(last));
+      setKnownTags((await listTags(db)).slice(0, 12).map((t) => t.name));
     })();
   }, [db, bookId]);
 
@@ -44,6 +47,7 @@ export default function NewCardScreen() {
       type,
       body: body.trim(),
       page: Number.isFinite(pageNumber) ? pageNumber : null,
+      tags: parseTags(tagText),
     });
     if (star) await starCard(db, id);
     if (andClose) {
@@ -51,8 +55,17 @@ export default function NewCardScreen() {
     } else {
       setBody('');
       setStar(false);
+      // タグは続けて記録するときもそのまま残す（同じ話題で続けて書くことが多いため）
       setSavedCount((n) => n + 1);
     }
+  };
+
+  const currentTags = parseTags(tagText);
+  const toggleTag = (name: string) => {
+    const next = currentTags.includes(name)
+      ? currentTags.filter((t) => t !== name)
+      : [...currentTags, name];
+    setTagText(next.map((t) => `#${t}`).join(' '));
   };
 
   return (
@@ -78,6 +91,25 @@ export default function NewCardScreen() {
           <Chip label={star ? '★ 復習する' : '☆ 復習する'} selected={star} color="#e0a800" onPress={() => setStar(!star)} />
         </View>
       </View>
+      <Field
+        label="タグ"
+        value={tagText}
+        onChangeText={setTagText}
+        placeholder="#習慣 #脳科学（スペース区切り）"
+        autoCapitalize="none"
+      />
+      {knownTags.length > 0 ? (
+        <View style={styles.chips}>
+          {knownTags.map((name) => (
+            <Chip
+              key={name}
+              label={`#${name}`}
+              selected={currentTags.includes(name)}
+              onPress={() => toggleTag(name)}
+            />
+          ))}
+        </View>
+      ) : null}
       <Button label="保存" onPress={() => save(true)} disabled={!body.trim()} />
       <Button variant="secondary" label="保存して続けて記録" onPress={() => save(false)} disabled={!body.trim()} />
       {savedCount > 0 ? (
