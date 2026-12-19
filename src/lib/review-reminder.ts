@@ -7,9 +7,6 @@ export type ReminderSetting = { enabled: boolean; hour: number; minute: number }
 
 const DEFAULT: ReminderSetting = { enabled: false, hour: 21, minute: 0 };
 
-/** 選べる時刻（朝・昼・夜） */
-export const REMINDER_HOURS = [7, 8, 12, 19, 21, 22];
-
 export function getReminderSetting(): ReminderSetting {
   try {
     const raw = Storage.getItemSync(KEY);

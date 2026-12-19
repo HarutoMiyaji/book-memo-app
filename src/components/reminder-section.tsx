@@ -1,18 +1,22 @@
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Alert, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, useColorScheme, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ACCENT, Chip, Panel, Section } from '@/components/ui';
+import { ThemedView } from '@/components/themed-view';
+import { ACCENT, Panel, Section } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import {
-  getReminderSetting,
-  REMINDER_HOURS,
-  saveReminderSetting,
-  type ReminderSetting,
-} from '@/lib/review-reminder';
+import { getReminderSetting, saveReminderSetting, type ReminderSetting } from '@/lib/review-reminder';
 
-/** 毎日の復習を知らせる通知の設定 */
+function toDate({ hour, minute }: ReminderSetting) {
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  return d;
+}
+
+/** 毎日の復習を知らせる通知の設定（時刻は分単位で選べる） */
 export function ReminderSection() {
+  const scheme = useColorScheme();
   const [setting, setSetting] = useState<ReminderSetting>(getReminderSetting);
 
   const update = async (next: ReminderSetting) => {
@@ -26,6 +30,16 @@ export function ReminderSection() {
       );
     }
   };
+
+  const setTime = (date: Date | undefined) => {
+    if (!date) return;
+    const hour = date.getHours();
+    const minute = date.getMinutes();
+    if (hour === setting.hour && minute === setting.minute) return;
+    update({ ...setting, hour, minute });
+  };
+
+  const timeLabel = `${setting.hour}:${String(setting.minute).padStart(2, '0')}`;
 
   return (
     <Section title="通知">
@@ -45,15 +59,37 @@ export function ReminderSection() {
           />
         </View>
         {setting.enabled ? (
-          <View style={styles.hours}>
-            {REMINDER_HOURS.map((hour) => (
-              <Chip
-                key={hour}
-                label={`${hour}:00`}
-                selected={setting.hour === hour}
-                onPress={() => update({ ...setting, hour, minute: 0 })}
+          <View style={styles.row}>
+            <ThemedText style={styles.flex}>時刻</ThemedText>
+            {Platform.OS === 'ios' ? (
+              <DateTimePicker
+                value={toDate(setting)}
+                mode="time"
+                display="compact"
+                locale="ja-JP"
+                themeVariant={scheme === 'dark' ? 'dark' : 'light'}
+                accentColor={ACCENT}
+                onChange={(_, date) => setTime(date)}
               />
-            ))}
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`通知の時刻 ${timeLabel}。タップして変更`}
+                onPress={() =>
+                  DateTimePickerAndroid.open({
+                    value: toDate(setting),
+                    mode: 'time',
+                    is24Hour: true,
+                    onChange: (event, date) => {
+                      if (event.type === 'set') setTime(date);
+                    },
+                  })
+                }>
+                <ThemedView type="backgroundSelected" style={styles.timeButton}>
+                  <ThemedText>{timeLabel}</ThemedText>
+                </ThemedView>
+              </Pressable>
+            )}
           </View>
         ) : null}
       </Panel>
@@ -64,5 +100,5 @@ export function ReminderSection() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1, gap: 2 },
-  hours: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  timeButton: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
 });
