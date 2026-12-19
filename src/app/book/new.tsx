@@ -3,6 +3,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { IsbnScanner } from '@/components/isbn-scanner';
+import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createBook } from '@/db/queries';
@@ -14,6 +16,8 @@ export default function NewBookScreen() {
   const [author, setAuthor] = useState('');
   const [status, setStatus] = useState<BookStatus>('reading');
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState(false);
 
   const save = async () => {
     if (!title.trim()) return;
@@ -25,12 +29,29 @@ export default function NewBookScreen() {
 
   return (
     <StackScreen>
+      {scanning ? (
+        <IsbnScanner
+          onFound={(info) => {
+            setTitle(info.title);
+            setAuthor(info.author);
+            setScanning(false);
+            setScanned(true);
+          }}
+          onClose={() => setScanning(false)}
+        />
+      ) : (
+        <Button variant="secondary" label="バーコードで読み取る" onPress={() => setScanning(true)} />
+      )}
+      {scanned ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          バーコードから入力しました。違っていたら直してください。
+        </ThemedText>
+      ) : null}
       <Field
         label="タイトル"
         value={title}
         onChangeText={setTitle}
         placeholder="例: 思考の整理学"
-        autoFocus
         returnKeyType="next"
       />
       <Field label="著者" value={author} onChangeText={setAuthor} placeholder="例: 外山滋比古" />
