@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { AchievementSource } from '@/lib/achievements';
+import type { AchievementSource } from '@/domain/achievements';
 import { REFLECTION_PROMPTS } from '@/lib/prompts';
 
 const times = async (db: SQLiteDatabase, sql: string, ...params: string[]) =>

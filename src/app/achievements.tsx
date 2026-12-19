@@ -14,7 +14,7 @@ import {
   formatDate,
   nextTier,
   type AchievementCategory,
-} from '@/lib/achievements';
+} from '@/domain/achievements';
 
 const LOCKED = '#8e8e9380';
 

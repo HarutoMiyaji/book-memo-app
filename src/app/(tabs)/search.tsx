@@ -12,7 +12,7 @@ import { getAchievementSource } from '@/db/achievements';
 import { getOverallStats, getReviewStreak, listTags, searchCards } from '@/db/queries';
 import type { CardRow } from '@/db/types';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { buildAchievements, countUnlocked } from '@/lib/achievements';
+import { buildAchievements, countUnlocked } from '@/domain/achievements';
 
 /** 検索・記録の統計・タグ一覧 */
 export default function SearchScreen() {

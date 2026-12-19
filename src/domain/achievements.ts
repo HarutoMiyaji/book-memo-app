@@ -211,3 +211,15 @@ export function formatDate(time: number) {
   const d = new Date(time);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
+
+/** 達成した段階の印（'finished:3' のような文字列） */
+export function unlockedKeys(categories: AchievementCategory[]) {
+  return categories.flatMap((c) => c.tiers.filter((t) => t.unlocked).map((t) => `${c.id}:${t.threshold}`));
+}
+
+/** seen に含まれない、新しく達成した段階 */
+export function newlyUnlocked(categories: AchievementCategory[], seen: ReadonlySet<string>) {
+  return categories.flatMap((c) =>
+    c.tiers.filter((t) => t.unlocked && !seen.has(`${c.id}:${t.threshold}`)).map((t) => ({ category: c, tier: t })),
+  );
+}

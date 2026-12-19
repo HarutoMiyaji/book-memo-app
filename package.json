@@ -52,8 +52,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "node scripts/typecheck.mjs",
-    "check": "npm run lint && npm run typecheck",
-    "preset": "node scripts/preset.mjs"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "preset": "node scripts/preset.mjs",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/domain/**/*.test.ts\""
   },
   "private": true,
   "template": {

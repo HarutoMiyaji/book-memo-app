@@ -39,19 +39,22 @@
 
 ## プリセットとの対応
 
-`records` のルールは入れてあるが、SQLite（`expo-sqlite`・`expo-crypto`）と `src/db/migrate.ts`・`metro.config.js` は
-まだ入れていない。データを保存する仕組みを作り始めるときに `npm run preset -- add records` を実行すると入る。
+プリセット `records` のルールのうち、このアプリでは次のように決めている（2026-12-20）。
+テンプレートより前に作ったアプリなので、DB の作りはテンプレートの `src/db/migrate.ts` と違う。
+`npm run preset -- add records` は実行しない（DB の仕組みが二重になる）。
 
 <!-- preset:records -->
-## 記録・メモのアプリ（プリセット records）
+## 記録・メモのアプリ（プリセット records。このアプリ向けに書き換えたもの）
 
-- データは端末内の SQLite（`expo-sqlite`）に保存する。ユーザーのデータを外部サーバーへ送る実装をしない。
-- 最初にやること: `src/app/_layout.tsx` 全体を `<SQLiteProvider databaseName="<slug>.db" onInit={migrate}>` で包む
-  （`migrate` は `src/db/migrate.ts`）。
-- テーブルを足すときは `src/db/migrate.ts` の `MIGRATIONS` の末尾に足す。既存の要素は書き換えない。
-- 全テーブルに UUID の `id`（`newId()`）と `updated_at`（UNIX ミリ秒）を持たせる（将来の同期用）。
-- 消したものを後から復元できるように、行を消さずに `archived_at` などの印をつける方法も検討する。
-- DB の読み書きは `src/db/`、計算や判定は `src/domain/` に分け、`src/domain/` にはテストを書く。
+- データは端末内の SQLite（`expo-sqlite`）に保存する。ユーザーのデータを外部サーバーへ送る実装をしない
+  （ISBN で書誌・表紙を調べるときに ISBN だけを送るのは例外）。
+- テーブルを足す・変えるときは `src/db/schema.ts` の `MIGRATIONS` の末尾に足す。既存の要素は書き換えない。
+- `id` は INTEGER の連番のまま使う。UUID にはしない（端末内だけで使い、同期の予定がないため。
+  同期を入れたくなったら、移行の方法をユーザーに相談する）。`books`・`cards` には `updated_at`（UNIX ミリ秒）がある。
+- 本・カードの削除は、すぐには消さずに「最近削除した項目」（`trash` テーブル。関連する行をまとめて JSON で保存）に入れ、
+  30 日間は戻せるようにしてある。削除の処理を足すときは `src/db/trash.ts` を通す。
+- DB の読み書きは `src/db/`、計算や判定（実績・目標・集計・復習の間隔など）は `src/domain/` に分け、
+  `src/domain/` にはテストを書く（`npm test`。Node の組み込みテストで動く。`src/domain/` の中では
+  `@/` を使わず、相対パスで `.ts` まで書いて読み込む）。
 - 一覧の画面はスクロールしてよい。追加などよく押すボタンは、件数で位置が動かないよう画面の下に固定する。
-- ブラウザ版（`npm run web`）でも SQLite が動くように `metro.config.js` を入れてある。消さない。
 <!-- /preset:records -->
