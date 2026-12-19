@@ -44,15 +44,21 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "start:go": "expo start --go",
-    "start:go:tunnel": "expo start --go --tunnel",
+    "start": "node scripts/check-eas.mjs && expo start",
+    "start:go": "node scripts/check-eas.mjs && expo start --go",
+    "start:go:tunnel": "node scripts/check-eas.mjs && expo start --go --tunnel",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck"
+    "typecheck": "node scripts/typecheck.mjs",
+    "check": "npm run lint && npm run typecheck",
+    "preset": "node scripts/preset.mjs"
   },
-  "private": true
+  "private": true,
+  "template": {
+    "presets": [
+      "records"
+    ]
+  }
 }
