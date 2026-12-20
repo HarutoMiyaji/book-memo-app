@@ -68,21 +68,19 @@ export function listThemeCards(db: SQLiteDatabase, themeId: number) {
   );
 }
 
-/** テーマにまだ入っていないカード。ことばがあれば本文・問い・本のタイトル・タグで絞る */
+/** テーマにまだ入っていないカード。ことばがあれば本文・問い・本のタイトルで絞る */
 export function listCardsForTheme(db: SQLiteDatabase, themeId: number, query: string) {
   const q = query.trim();
   const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
   const where = q
-    ? `AND (c.body LIKE ? ESCAPE '\\' OR c.prompt LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\'
-        OR EXISTS (SELECT 1 FROM card_tags ct JOIN tags t ON t.id = ct.tag_id
-                   WHERE ct.card_id = c.id AND t.name LIKE ? ESCAPE '\\'))`
+    ? `AND (c.body LIKE ? ESCAPE '\\' OR c.prompt LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\')`
     : '';
   return db.getAllAsync<CardRow>(
     `${CARD_ROW_SELECT}
      WHERE c.id NOT IN (SELECT card_id FROM theme_cards WHERE theme_id = ?) ${where}
      ORDER BY c.created_at DESC LIMIT 100`,
     themeId,
-    ...(q ? [like, like, like, like] : []),
+    ...(q ? [like, like, like] : []),
   );
 }
 
@@ -93,17 +91,20 @@ export async function addCardToTheme(db: SQLiteDatabase, themeId: number, cardId
 }
 
 /** テーマからカードを外す（そのカードについての「同じ？違う？」の答えも消す。カード自体は消えない） */
-export async function removeCardFromTheme(db: SQLiteDatabase, themeId: number, cardId: number) {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM theme_cards WHERE theme_id = ? AND card_id = ?', themeId, cardId);
-    await db.runAsync(
-      'DELETE FROM theme_compares WHERE theme_id = ? AND (card_a_id = ? OR card_b_id = ?)',
-      themeId,
-      cardId,
-      cardId,
-    );
-    await db.runAsync('UPDATE themes SET updated_at = ? WHERE id = ?', Date.now(), themeId);
-  });
+export function removeCardFromTheme(db: SQLiteDatabase, themeId: number, cardId: number) {
+  return db.withTransactionAsync(() => detachCard(db, themeId, cardId));
+}
+
+/** トランザクションの中で使う、カードを外す処理（トランザクションは入れ子にできない） */
+async function detachCard(db: SQLiteDatabase, themeId: number, cardId: number) {
+  await db.runAsync('DELETE FROM theme_cards WHERE theme_id = ? AND card_id = ?', themeId, cardId);
+  await db.runAsync(
+    'DELETE FROM theme_compares WHERE theme_id = ? AND (card_a_id = ? OR card_b_id = ?)',
+    themeId,
+    cardId,
+    cardId,
+  );
+  await db.runAsync('UPDATE themes SET updated_at = ? WHERE id = ?', Date.now(), themeId);
 }
 
 export function listCompares(db: SQLiteDatabase, themeId: number) {
@@ -147,4 +148,48 @@ export function saveCompare(
 
 export function deleteCompare(db: SQLiteDatabase, id: number) {
   return db.runAsync('DELETE FROM theme_compares WHERE id = ?', id);
+}
+
+export function findThemeByName(db: SQLiteDatabase, name: string) {
+  return db.getFirstAsync<Theme>('SELECT * FROM themes WHERE name = ? ORDER BY id LIMIT 1', name);
+}
+
+/** テーマの名前で探す */
+export function searchThemes(db: SQLiteDatabase, query: string) {
+  const like = `%${query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  return db.getAllAsync<ThemeListItem>(
+    `SELECT t.*, COUNT(c.id) AS card_count, COUNT(DISTINCT c.book_id) AS book_count
+     FROM themes t
+     LEFT JOIN theme_cards tc ON tc.theme_id = t.id
+     LEFT JOIN cards c ON c.id = tc.card_id
+     WHERE t.name LIKE ? ESCAPE '\\'
+     GROUP BY t.id
+     ORDER BY t.updated_at DESC LIMIT 20`,
+    like,
+  );
+}
+
+/** そのカードが入っているテーマ */
+export function listCardThemes(db: SQLiteDatabase, cardId: number) {
+  return db.getAllAsync<{ id: number; name: string }>(
+    `SELECT t.id, t.name FROM themes t JOIN theme_cards tc ON tc.theme_id = t.id
+     WHERE tc.card_id = ? ORDER BY tc.added_at ASC, t.id ASC`,
+    cardId,
+  );
+}
+
+/** カードを入れるテーマを、名前の一覧のとおりにする（なければ作り、外れたものからは外す） */
+export async function setCardThemes(db: SQLiteDatabase, cardId: number, names: string[]) {
+  const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+  await db.withTransactionAsync(async () => {
+    const current = await listCardThemes(db, cardId);
+    for (const theme of current) {
+      if (!wanted.includes(theme.name)) await detachCard(db, theme.id, cardId);
+    }
+    for (const name of wanted) {
+      let theme = await findThemeByName(db, name);
+      const themeId = theme ? theme.id : await createTheme(db, name);
+      await addCardToTheme(db, themeId, cardId);
+    }
+  });
 }

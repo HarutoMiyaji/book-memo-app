@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
 import { Button, Field, StackScreen } from '@/components/ui';
-import { createTheme } from '@/db/themes';
+import { createTheme, findThemeByName } from '@/db/themes';
 
 /** テーマを作る（名前だけ。作ったらそのテーマの画面へ） */
 export default function NewThemeScreen() {
@@ -13,7 +13,9 @@ export default function NewThemeScreen() {
 
   const save = async () => {
     if (!trimmed) return;
-    const id = await createTheme(db, trimmed);
+    // 同じ名前のテーマがあれば、新しく作らずそれを開く
+    const same = await findThemeByName(db, trimmed);
+    const id = same ? same.id : await createTheme(db, trimmed);
     router.replace({ pathname: '/theme/[id]', params: { id: String(id) } });
   };
 

@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { cardTypeInfo, type CardRow } from '@/db/types';
+import { splitThemes } from '@/domain/themes';
 
 export function CardTypeBadge({ type }: { type: CardRow['type'] }) {
   const info = cardTypeInfo(type);
@@ -55,12 +56,9 @@ export function CardItem({
           <ThemedText numberOfLines={4} style={card.type === 'quote' ? styles.quote : undefined}>
             {card.type === 'quote' ? `「${card.body}」` : card.body}
           </ThemedText>
-          {card.tags ? (
+          {card.themes ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {card.tags
-                .split(' ')
-                .map((t) => `#${t}`)
-                .join(' ')}
+              テーマ: {splitThemes(card.themes).join('・')}
             </ThemedText>
           ) : null}
           {showBook ? (

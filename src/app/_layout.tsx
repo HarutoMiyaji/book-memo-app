@@ -47,7 +47,6 @@ export default function RootLayout() {
           <Stack.Screen name="book/reflect" options={{ title: '読了ふりかえり', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="card/new" options={{ title: '記録', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="card/[id]" options={{ title: 'カード' }} />
-          <Stack.Screen name="tag/[name]" options={{ title: 'タグ' }} />
           <Stack.Screen name="search" options={{ title: '検索' }} />
           <Stack.Screen name="theme/new" options={{ title: 'テーマを作る', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="theme/edit" options={{ title: 'テーマを編集', presentation: 'modal', headerLeft: modalCancel }} />

@@ -11,14 +11,14 @@ const book = (title: string, o: Partial<ShelfBook> = {}): ShelfBook => ({
   created_at: 0,
   updated_at: 0,
   finished_at: null,
-  tags: null,
+  themes: null,
   ...o,
 });
 
 const books = [
-  book('ファスト&スロー', { author: 'カーネマン', created_at: 1, updated_at: 30, finished_at: 200, tags: '心理 行動' }),
+  book('ファスト&スロー', { author: 'カーネマン', created_at: 1, updated_at: 30, finished_at: 200, themes: '心理\n行動' }),
   book('あたらしい本', { created_at: 3, updated_at: 10 }),
-  book('思考の整理学', { author: '外山滋比古', created_at: 2, updated_at: 20, finished_at: 100, tags: '思考 心理' }),
+  book('思考の整理学', { author: '外山滋比古', created_at: 2, updated_at: 20, finished_at: 100, themes: '思考\n心理' }),
 ];
 const titles = (list: ShelfBook[]) => list.map((b) => b.title);
 
@@ -33,17 +33,17 @@ test('並べ替え', () => {
   assert.equal(books[0].title, 'ファスト&スロー');
 });
 
-test('タグ・著者で絞り込む', () => {
-  assert.deepEqual(titles(filterBooks(books, 'tag:心理')), ['ファスト&スロー', '思考の整理学']);
+test('テーマ・著者で絞り込む', () => {
+  assert.deepEqual(titles(filterBooks(books, 'theme:心理')), ['ファスト&スロー', '思考の整理学']);
   assert.deepEqual(titles(filterBooks(books, 'author:外山滋比古')), ['思考の整理学']);
   assert.equal(filterBooks(books, 'all').length, 3);
 });
 
-test('絞り込みの選択肢は、本の多いタグから', () => {
+test('絞り込みの選択肢は、本の多いテーマから', () => {
   const options = filterOptions(books);
   assert.equal(options[0].value, 'all');
-  assert.deepEqual(options[1], { value: 'tag:心理', label: '#心理（2冊）' });
+  assert.deepEqual(options[1], { value: 'theme:心理', label: 'テーマ「心理」（2冊）' });
   assert.ok(options.some((o) => o.value === 'author:カーネマン'));
-  assert.equal(filterLabel('tag:心理'), '#心理');
+  assert.equal(filterLabel('theme:心理'), 'テーマ「心理」');
   assert.equal(filterLabel('author:カーネマン'), 'カーネマン');
 });

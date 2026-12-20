@@ -26,8 +26,8 @@ export type Book = {
 
 export type BookWithCount = Book & {
   card_count: number;
-  /** その本のカードに付いたタグ（空白区切り） */
-  tags: string | null;
+  /** その本のカードが入っているテーマ（改行区切り） */
+  themes: string | null;
 };
 
 export type CardType = 'quote' | 'insight' | 'question' | 'action';
@@ -59,8 +59,8 @@ export type Card = {
 export type CardRow = Card & {
   book_title: string;
   starred: number;
-  /** スペース区切りのタグ名（なければ null） */
-  tags: string | null;
+  /** そのカードが入っているテーマ名（改行区切り。なければ null） */
+  themes: string | null;
 };
 
 export type LinkedCard = CardRow & { label: string | null; direction: 'from' | 'to' };

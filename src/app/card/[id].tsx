@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { CardItem, CardTypeBadge } from '@/components/card-item';
-import { TagList } from '@/components/tag-list';
+import { ThemeChips } from '@/components/theme-chips';
+import { ThemePicker } from '@/components/theme-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Field, Panel, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -12,13 +13,11 @@ import {
   getCard,
   listAnsweredPrompts,
   listLinkedCards,
-  parseTags,
-  setCardTags,
-  splitTags,
   starCard,
   unstarCard,
   updateCardBody,
 } from '@/db/queries';
+import { listCardThemes, listThemes, setCardThemes } from '@/db/themes';
 import { trashCard } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { PROMPTS, type Prompt } from '@/lib/prompts';
@@ -30,17 +29,19 @@ export default function CardDetailScreen() {
     card: await getCard(db, cardId),
     links: await listLinkedCards(db, cardId),
     answered: await listAnsweredPrompts(db, cardId),
+    cardThemes: await listCardThemes(db, cardId),
+    knownThemes: (await listThemes(db)).slice(0, 12).map((t) => t.name),
   }));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [activePrompt, setActivePrompt] = useState<Prompt | null>(null);
   const [answer, setAnswer] = useState('');
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const [editingTags, setEditingTags] = useState(false);
-  const [tagDraft, setTagDraft] = useState('');
+  const [editingThemes, setEditingThemes] = useState(false);
+  const [themeDraft, setThemeDraft] = useState<string[]>([]);
 
   if (!data) return null;
-  const { card, links, answered } = data;
+  const { card, links, answered, cardThemes, knownThemes } = data;
   if (!card) {
     return (
       <StackScreen>
@@ -70,18 +71,14 @@ export default function CardDetailScreen() {
     await reload();
   };
 
-  const startTagEdit = () => {
-    setTagDraft(
-      splitTags(card.tags)
-        .map((t) => `#${t}`)
-        .join(' '),
-    );
-    setEditingTags(true);
+  const startThemeEdit = () => {
+    setThemeDraft(cardThemes.map((t) => t.name));
+    setEditingThemes(true);
   };
 
-  const saveTags = async () => {
-    await setCardTags(db, cardId, parseTags(tagDraft));
-    setEditingTags(false);
+  const saveThemes = async () => {
+    await setCardThemes(db, cardId, themeDraft);
+    setEditingThemes(false);
     await reload();
   };
 
@@ -183,29 +180,25 @@ export default function CardDetailScreen() {
         )}
       </Panel>
 
-      {/* タグ */}
-      {editingTags ? (
+      {/* テーマ */}
+      {editingThemes ? (
         <Panel>
-          <Field
-            label="タグ"
-            value={tagDraft}
-            onChangeText={setTagDraft}
-            placeholder="#習慣 #脳科学（スペース区切り）"
-            autoCapitalize="none"
-            autoFocus
-          />
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            テーマ
+          </ThemedText>
+          <ThemePicker selected={themeDraft} known={knownThemes} onChange={setThemeDraft} />
           <View style={styles.row}>
-            <Button small label="保存" onPress={saveTags} />
-            <Button small variant="secondary" label="キャンセル" onPress={() => setEditingTags(false)} />
+            <Button small label="保存" onPress={saveThemes} />
+            <Button small variant="secondary" label="キャンセル" onPress={() => setEditingThemes(false)} />
           </View>
         </Panel>
       ) : (
         <View style={styles.tagRow}>
           <View style={styles.flex}>
-            <TagList names={splitTags(card.tags)} />
+            <ThemeChips themes={cardThemes} />
           </View>
-          <Pressable onPress={startTagEdit} hitSlop={8} accessibilityRole="button">
-            <ThemedText type="linkPrimary">{card.tags ? 'タグを編集' : '＋ タグを付ける'}</ThemedText>
+          <Pressable onPress={startThemeEdit} hitSlop={8} accessibilityRole="button">
+            <ThemedText type="linkPrimary">{cardThemes.length > 0 ? 'テーマを編集' : '＋ テーマに入れる'}</ThemedText>
           </Pressable>
         </View>
       )}

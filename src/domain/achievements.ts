@@ -126,10 +126,11 @@ const DEFS: Def[] = [
     ],
   },
   {
+    // id は、達成済みの記録（achievements-seen）と合わせるため「tags」のままにしてある。中身はテーマの数
     id: 'tags',
-    label: '使ったタグ',
+    label: '作ったテーマ',
     unit: '個',
-    icon: 'tag.fill',
+    icon: 'lightbulb.fill',
     color: '#1a9ba8',
     tiers: [
       [3, '整理のはじまり'],

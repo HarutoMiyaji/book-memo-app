@@ -15,8 +15,6 @@ const TABLES: Record<string, string[]> = {
   books: ['id', 'title', 'author', 'status', 'isbn', 'created_at', 'updated_at', 'finished_at'],
   cards: ['id', 'book_id', 'type', 'body', 'page', 'prompt', 'created_at', 'updated_at'],
   card_links: ['id', 'from_card_id', 'to_card_id', 'label'],
-  tags: ['id', 'name'],
-  card_tags: ['card_id', 'tag_id'],
   review_items: ['card_id', 'front', 'fsrs', 'due_at'],
   review_logs: ['id', 'card_id', 'rating', 'reviewed_at'],
   themes: ['id', 'name', 'summary', 'created_at', 'updated_at'],
@@ -116,5 +114,37 @@ export async function restoreBackup(db: SQLiteDatabase, backup: BackupFile) {
         await db.runAsync(sql, values);
       }
     }
+    await restoreLegacyTags(db, backup);
   });
+}
+
+/** タグがあった頃のバックアップ: タグを同じ名前のテーマにして、カードを入れる */
+async function restoreLegacyTags(db: SQLiteDatabase, backup: BackupFile) {
+  const tags = backup.tables.tags ?? [];
+  const cardTags = backup.tables.card_tags ?? [];
+  if (tags.length === 0) return;
+  const now = Date.now();
+  const nameById = new Map<number, string>();
+  for (const t of tags) {
+    if (typeof t.id !== 'number' || typeof t.name !== 'string') continue;
+    nameById.set(t.id, t.name);
+    await db.runAsync(
+      "INSERT INTO themes (name, summary, created_at, updated_at) SELECT ?, '', ?, ? WHERE NOT EXISTS (SELECT 1 FROM themes WHERE name = ?)",
+      t.name,
+      now,
+      now,
+      t.name,
+    );
+  }
+  for (const ct of cardTags) {
+    const name = typeof ct.tag_id === 'number' ? nameById.get(ct.tag_id) : undefined;
+    if (!name || typeof ct.card_id !== 'number') continue;
+    await db.runAsync(
+      'INSERT OR IGNORE INTO theme_cards (theme_id, card_id, added_at) SELECT MIN(id), ?, ? FROM themes WHERE name = ? AND EXISTS (SELECT 1 FROM cards WHERE id = ?)',
+      ct.card_id,
+      now,
+      name,
+      ct.card_id,
+    );
+  }
 }

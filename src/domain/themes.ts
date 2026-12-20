@@ -26,3 +26,8 @@ export function pendingComparisons(cards: ThemeCardRef[], answered: ReadonlySet<
   }
   return pairs.sort((x, y) => x.rank - y.rank).map(({ a, b }) => [a, b] as const);
 }
+
+/** DB から取り出した「テーマ名を改行でつないだ文字列」を配列にする */
+export function splitThemes(themes: string | null) {
+  return themes ? themes.split('\n').filter(Boolean) : [];
+}

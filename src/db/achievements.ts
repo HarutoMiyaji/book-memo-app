@@ -31,7 +31,7 @@ export async function getAchievementSource(db: SQLiteDatabase): Promise<Achievem
       `SELECT c.created_at AS t FROM card_links l JOIN cards c ON c.id = l.to_card_id
        WHERE c.prompt IS NOT NULL ORDER BY t`,
     ),
-    db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM tags'),
+    db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM themes'),
   ]);
   return {
     finished,

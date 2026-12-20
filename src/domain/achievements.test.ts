@@ -56,7 +56,7 @@ test('何もなければ達成 0、全段階を数える', () => {
   assert.equal(total, 34);
 });
 
-test('タグは数だけで判定し、達成日はわからない', () => {
+test('テーマは数だけで判定し、達成日はわからない', () => {
   const tags = buildAchievements({ ...empty, tags: 3 }).find((c) => c.id === 'tags')!;
   assert.equal(tags.tiers[0].unlocked, true);
   assert.equal(tags.tiers[0].unlockedAt, null);

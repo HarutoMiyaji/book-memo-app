@@ -3,19 +3,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GoalCard } from '@/components/goal-card';
 import { MonthlyChart } from '@/components/monthly-chart';
-import { TagList } from '@/components/tag-list';
 import { ThemedText } from '@/components/themed-text';
 import { Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getAchievementSource } from '@/db/achievements';
-import { getOverallStats, getReviewStreak, listTags } from '@/db/queries';
+import { getOverallStats, getReviewStreak } from '@/db/queries';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { buildAchievements, countUnlocked } from '@/domain/achievements';
 import { goalProgress } from '@/domain/goal';
 import { monthlyCounts } from '@/domain/monthly';
 import { getReadingGoal } from '@/lib/reading-goal';
 
-/** 記録タブ: 読書目標・統計・グラフ・実績・タグ一覧 */
+/** 記録タブ: 読書目標・統計・グラフ・実績 */
 export default function RecordsScreen() {
   const year = new Date().getFullYear();
   const { data: stats } = useDbQuery(async (db) => {
@@ -24,7 +23,6 @@ export default function RecordsScreen() {
     return {
       ...(await getOverallStats(db)),
       streak: await getReviewStreak(db),
-      tags: await listTags(db),
       achievements: countUnlocked(buildAchievements(source)),
       goal: goal ? goalProgress(goal, source.finished) : null,
       monthly: [
@@ -55,15 +53,6 @@ export default function RecordsScreen() {
         </Link>
         {stats ? <MonthlyChart series={stats.monthly} /> : null}
       </Section>
-
-      {!stats || stats.tags.length === 0 ? null : (
-        <Section title={`タグ（${stats.tags.length}）`}>
-          <TagList
-            names={stats.tags.map((t) => t.name)}
-            counts={Object.fromEntries(stats.tags.map((t) => [t.name, t.count]))}
-          />
-        </Section>
-      )}
     </TabScreen>
   );
 }

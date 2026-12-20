@@ -15,7 +15,7 @@ import { getAchievementSource } from '@/db/achievements';
 import { buildAchievements, newlyUnlocked, unlockedKeys } from '@/domain/achievements';
 
 const SEEN_KEY = 'achievements-seen';
-const WATCHED_TABLES = new Set(['books', 'cards', 'card_links', 'review_logs', 'tags']);
+const WATCHED_TABLES = new Set(['books', 'cards', 'card_links', 'review_logs', 'themes']);
 const SHOW_MS = 4000;
 
 type Toast = { title: string; detail: string; icon: Parameters<typeof SymbolView>[0]['name']; color: string };

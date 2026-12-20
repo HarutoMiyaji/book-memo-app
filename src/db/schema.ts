@@ -114,6 +114,21 @@ const MIGRATIONS: string[] = [
   );
   CREATE UNIQUE INDEX theme_compares_pair ON theme_compares(theme_id, card_a_id, card_b_id);
   `,
+  // v6: タグをテーマに一本化する（同じ名前のテーマにまとめ、カードをそのテーマに入れて、タグの表は消す）
+  `
+  INSERT INTO themes (name, summary, created_at, updated_at)
+    SELECT t.name, '', CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+    FROM tags t
+    WHERE NOT EXISTS (SELECT 1 FROM themes th WHERE th.name = t.name);
+
+  INSERT OR IGNORE INTO theme_cards (theme_id, card_id, added_at)
+    SELECT (SELECT MIN(th.id) FROM themes th WHERE th.name = t.name), ct.card_id,
+           CAST(strftime('%s', 'now') AS INTEGER) * 1000
+    FROM card_tags ct JOIN tags t ON t.id = ct.tag_id;
+
+  DROP TABLE card_tags;
+  DROP TABLE tags;
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

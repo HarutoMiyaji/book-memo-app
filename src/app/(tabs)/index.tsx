@@ -32,7 +32,7 @@ export default function BookshelfScreen() {
   const [sheet, setSheet] = useState<'sort' | 'filter' | null>(null);
 
   const options = allBooks ? filterOptions(allBooks) : [];
-  // 絞り込んでいたタグ・著者がなくなったら、すべての本に戻す
+  // 絞り込んでいたテーマ・著者がなくなったら、すべての本に戻す
   const activeFilter = options.some((o) => o.value === filter) ? filter : 'all';
   const books = allBooks ? sortBooks(filterBooks(allBooks, activeFilter), sort) : undefined;
 
@@ -134,7 +134,7 @@ export default function BookshelfScreen() {
       />
       <OptionSheet
         visible={sheet === 'filter'}
-        title="絞り込み（タグ・著者）"
+        title="絞り込み（テーマ・著者）"
         options={options}
         selected={activeFilter}
         onSelect={(value) => {

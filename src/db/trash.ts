@@ -14,8 +14,8 @@ type Snapshot = {
   card_links: Row[];
   review_items: Row[];
   review_logs: Row[];
-  /** タグは名前で持つ（戻すときに同じ名前のタグにつなぎ直す） */
-  card_tags: { card_id: number; name: string }[];
+  /** 古いバージョンで消したものにだけある。タグはテーマに一本化したので、同じ名前のテーマに入れ直す */
+  card_tags?: { card_id: number; name: string }[];
   /** テーマ関連（古いバージョンで消したものには無い） */
   themes?: Row[];
   theme_cards?: Row[];
@@ -33,20 +33,17 @@ export type TrashItem = {
 
 async function snapshotCards(db: SQLiteDatabase, cardIds: number[]): Promise<Omit<Snapshot, 'books' | 'cards'>> {
   if (cardIds.length === 0) {
-    return { card_links: [], review_items: [], review_logs: [], card_tags: [], theme_cards: [], theme_compares: [] };
+    return { card_links: [], review_items: [], review_logs: [], theme_cards: [], theme_compares: [] };
   }
   const ids = cardIds.join(', ');
-  const [card_links, review_items, review_logs, card_tags, theme_cards, theme_compares] = await Promise.all([
+  const [card_links, review_items, review_logs, theme_cards, theme_compares] = await Promise.all([
     db.getAllAsync<Row>(`SELECT * FROM card_links WHERE from_card_id IN (${ids}) OR to_card_id IN (${ids})`),
     db.getAllAsync<Row>(`SELECT * FROM review_items WHERE card_id IN (${ids})`),
     db.getAllAsync<Row>(`SELECT * FROM review_logs WHERE card_id IN (${ids})`),
-    db.getAllAsync<{ card_id: number; name: string }>(
-      `SELECT ct.card_id, t.name FROM card_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.card_id IN (${ids})`,
-    ),
     db.getAllAsync<Row>(`SELECT * FROM theme_cards WHERE card_id IN (${ids})`),
     db.getAllAsync<Row>(`SELECT * FROM theme_compares WHERE card_a_id IN (${ids}) OR card_b_id IN (${ids})`),
   ]);
-  return { card_links, review_items, review_logs, card_tags, theme_cards, theme_compares };
+  return { card_links, review_items, review_logs, theme_cards, theme_compares };
 }
 
 async function saveToTrash(db: SQLiteDatabase, kind: TrashItem['kind'], title: string, snapshot: Snapshot) {
@@ -59,10 +56,7 @@ async function saveToTrash(db: SQLiteDatabase, kind: TrashItem['kind'], title: s
   );
 }
 
-const deleteOrphanTags = (db: SQLiteDatabase) =>
-  db.runAsync('DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM card_tags)');
-
-/** 本を「最近削除した項目」に移す（カード・復習・つながり・タグも一緒に）。表紙の画像は完全に消すまで残す */
+/** 本を「最近削除した項目」に移す（カード・復習・つながり・テーマへの所属も一緒に）。表紙の画像は完全に消すまで残す */
 export async function trashBook(db: SQLiteDatabase, bookId: number) {
   await db.withTransactionAsync(async () => {
     const books = await db.getAllAsync<Row>('SELECT * FROM books WHERE id = ?', bookId);
@@ -71,7 +65,6 @@ export async function trashBook(db: SQLiteDatabase, bookId: number) {
     const rest = await snapshotCards(db, cards.map((c) => Number(c.id)));
     await saveToTrash(db, 'book', String(books[0].title), { books, cards, ...rest });
     await db.runAsync('DELETE FROM books WHERE id = ?', bookId);
-    await deleteOrphanTags(db);
   });
 }
 
@@ -84,7 +77,6 @@ export async function trashCard(db: SQLiteDatabase, cardId: number) {
     const body = String(cards[0].body).replace(/\s+/g, ' ').trim();
     await saveToTrash(db, 'card', body.length > 40 ? `${body.slice(0, 40)}…` : body, { books: [], cards, ...rest });
     await db.runAsync('DELETE FROM cards WHERE id = ?', cardId);
-    await deleteOrphanTags(db);
   });
 }
 
@@ -101,7 +93,6 @@ export async function trashTheme(db: SQLiteDatabase, themeId: number) {
       card_links: [],
       review_items: [],
       review_logs: [],
-      card_tags: [],
       themes,
       theme_cards,
       theme_compares,
@@ -175,11 +166,20 @@ export async function restoreFromTrash(db: SQLiteDatabase, trashId: number) {
     });
     await insertRows(db, 'review_items', s.review_items);
     await insertRows(db, 'review_logs', s.review_logs);
-    for (const t of s.card_tags) {
-      await db.runAsync('INSERT OR IGNORE INTO tags (name) VALUES (?)', t.name);
+    // 古いバージョンで消したもの: タグだった名前のテーマに入れ直す
+    for (const t of s.card_tags ?? []) {
+      const now = Date.now();
       await db.runAsync(
-        'INSERT OR IGNORE INTO card_tags (card_id, tag_id) SELECT ?, id FROM tags WHERE name = ?',
+        "INSERT INTO themes (name, summary, created_at, updated_at) SELECT ?, '', ?, ? WHERE NOT EXISTS (SELECT 1 FROM themes WHERE name = ?)",
+        t.name,
+        now,
+        now,
+        t.name,
+      );
+      await db.runAsync(
+        'INSERT OR IGNORE INTO theme_cards (theme_id, card_id, added_at) SELECT MIN(id), ?, ? FROM themes WHERE name = ?',
         t.card_id,
+        now,
         t.name,
       );
     }

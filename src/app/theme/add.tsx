@@ -42,7 +42,7 @@ export default function AddThemeCardsScreen() {
       <Field
         value={query}
         onChangeText={setQuery}
-        placeholder="本のタイトル・カードの中身・タグで絞る"
+        placeholder="本のタイトル・カードの中身で絞る"
         clearButtonMode="while-editing"
         returnKeyType="search"
       />
