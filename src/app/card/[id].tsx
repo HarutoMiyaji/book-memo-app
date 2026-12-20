@@ -16,6 +16,7 @@ import {
   listLinkedCards,
   listRelatedCandidates,
   starCard,
+  unlinkCards,
   unstarCard,
   updateCardBody,
 } from '@/db/queries';
@@ -66,6 +67,19 @@ export default function CardDetailScreen() {
   const connect = async (toId: number) => {
     await linkCards(db, cardId, toId, '関連');
     await reload();
+  };
+
+  const confirmUnlink = (otherId: number) => {
+    Alert.alert('つながりを外しますか？', 'カード自体は消えません。', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '外す',
+        onPress: async () => {
+          await unlinkCards(db, cardId, otherId);
+          await reload();
+        },
+      },
+    ]);
   };
 
   const setStarred = async (value: boolean) => {
@@ -306,17 +320,32 @@ export default function CardDetailScreen() {
         </Section>
       ) : null}
 
-      {links.length > 0 ? (
-        <Section title={`つながっているカード（${links.length}）`}>
-          {links.map((l) => (
+      <Section title={links.length > 0 ? `つながっているカード（${links.length}）` : 'つながっているカード'}>
+        {links.map((l) => (
+          <View key={`${l.direction}-${l.id}`} style={styles.suggestion}>
             <CardItem
-              key={`${l.direction}-${l.id}`}
               card={l}
               label={l.direction === 'from' ? (l.label ?? '関連') : `${l.label ?? '関連'}の元`}
             />
-          ))}
-        </Section>
-      ) : null}
+            <Pressable
+              onPress={() => confirmUnlink(l.id)}
+              hitSlop={8}
+              accessibilityRole="button"
+              style={styles.alignStart}>
+              <ThemedText type="small" themeColor="textSecondary">
+                つながりを外す
+              </ThemedText>
+            </Pressable>
+          </View>
+        ))}
+        <Button
+          small
+          variant="secondary"
+          label="カードをつなげる"
+          style={styles.alignStart}
+          onPress={() => router.push({ pathname: '/card/link', params: { id: String(cardId) } })}
+        />
+      </Section>
     </StackScreen>
   );
 }

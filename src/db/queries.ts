@@ -240,6 +240,37 @@ export async function linkCards(db: SQLiteDatabase, fromId: number, toId: number
   );
 }
 
+/** 2枚のカードのつながりを外す（どちら向きでも） */
+export async function unlinkCards(db: SQLiteDatabase, aId: number, bId: number) {
+  await db.runAsync(
+    'DELETE FROM card_links WHERE (from_card_id = ? AND to_card_id = ?) OR (from_card_id = ? AND to_card_id = ?)',
+    aId,
+    bId,
+    bId,
+    aId,
+  );
+}
+
+/** まだつながっていない他のカード。ことばがあれば本文・問い・本のタイトルで絞る */
+export function listCardsToLink(db: SQLiteDatabase, cardId: number, query: string) {
+  const q = query.trim();
+  const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const where = q
+    ? `AND (c.body LIKE ? ESCAPE '\\' OR c.prompt LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\')`
+    : '';
+  return db.getAllAsync<CardRow>(
+    `${CARD_ROW_SELECT}
+     WHERE c.id <> ?
+       AND c.id NOT IN (SELECT to_card_id FROM card_links WHERE from_card_id = ?)
+       AND c.id NOT IN (SELECT from_card_id FROM card_links WHERE to_card_id = ?) ${where}
+     ORDER BY c.created_at DESC LIMIT 100`,
+    cardId,
+    cardId,
+    cardId,
+    ...(q ? [like, like, like] : []),
+  );
+}
+
 /** すでに回答済みの問い（同じ問いを繰り返し出さないため） */
 export async function listAnsweredPrompts(db: SQLiteDatabase, cardId: number) {
   const rows = await db.getAllAsync<{ prompt: string }>(
