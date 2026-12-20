@@ -11,8 +11,10 @@ import { Spacing } from '@/constants/theme';
 import {
   createCard,
   getCard,
+  linkCards,
   listAnsweredPrompts,
   listLinkedCards,
+  listRelatedCandidates,
   starCard,
   unstarCard,
   updateCardBody,
@@ -20,18 +22,23 @@ import {
 import { listCardThemes, listThemes, setCardThemes } from '@/db/themes';
 import { trashCard } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
+import { rankRelated } from '@/domain/related';
 import { PROMPTS, type Prompt } from '@/lib/prompts';
 
 export default function CardDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const cardId = Number(id);
-  const { data, reload, db } = useDbQuery(async (db) => ({
-    card: await getCard(db, cardId),
-    links: await listLinkedCards(db, cardId),
-    answered: await listAnsweredPrompts(db, cardId),
-    cardThemes: await listCardThemes(db, cardId),
-    knownThemes: (await listThemes(db)).slice(0, 12).map((t) => t.name),
-  }));
+  const { data, reload, db } = useDbQuery(async (db) => {
+    const card = await getCard(db, cardId);
+    return {
+      card,
+      links: await listLinkedCards(db, cardId),
+      answered: await listAnsweredPrompts(db, cardId),
+      cardThemes: await listCardThemes(db, cardId),
+      related: card ? await listRelatedCandidates(db, cardId, card.book_id) : [],
+      knownThemes: (await listThemes(db)).slice(0, 12).map((t) => t.name),
+    };
+  });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [activePrompt, setActivePrompt] = useState<Prompt | null>(null);
@@ -41,7 +48,7 @@ export default function CardDetailScreen() {
   const [themeDraft, setThemeDraft] = useState<string[]>([]);
 
   if (!data) return null;
-  const { card, links, answered, cardThemes, knownThemes } = data;
+  const { card, links, answered, cardThemes, related, knownThemes } = data;
   if (!card) {
     return (
       <StackScreen>
@@ -52,6 +59,14 @@ export default function CardDetailScreen() {
 
   // 同じ問いは繰り返さない。スキップした問いもこの画面では出さない
   const prompts = PROMPTS[card.type].filter((p) => !answered.has(p.text) && !skipped.has(p.text));
+
+  // 別の本のカードで、同じテーマに入っているもの（すでにつながっているものは除く）
+  const suggestions = rankRelated(related, new Set(links.map((l) => l.id)));
+
+  const connect = async (toId: number) => {
+    await linkCards(db, cardId, toId, '関連');
+    await reload();
+  };
 
   const setStarred = async (value: boolean) => {
     if (value) await starCard(db, cardId);
@@ -271,6 +286,26 @@ export default function CardDetailScreen() {
         </Section>
       ) : null}
 
+      {suggestions.length > 0 ? (
+        <Section title="もしかして関連？">
+          <ThemedText type="small" themeColor="textSecondary">
+            同じテーマに入っている、別の本のカードです。
+          </ThemedText>
+          {suggestions.map((s) => (
+            <View key={s.id} style={styles.suggestion}>
+              <CardItem card={s} showBook />
+              <Button
+                small
+                variant="secondary"
+                label="このカードとつなげる"
+                style={styles.alignStart}
+                onPress={() => connect(s.id)}
+              />
+            </View>
+          ))}
+        </Section>
+      ) : null}
+
       {links.length > 0 ? (
         <Section title={`つながっているカード（${links.length}）`}>
           {links.map((l) => (
@@ -301,6 +336,8 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1, gap: 2 },
+  suggestion: { gap: Spacing.two },
+  alignStart: { alignSelf: 'flex-start' },
   promptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 0 },
   promptText: {
     flex: 1,

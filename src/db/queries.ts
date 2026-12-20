@@ -205,6 +205,41 @@ export function listLinkedCards(db: SQLiteDatabase, cardId: number) {
   );
 }
 
+/** 別の本のカードのうち、このカードと同じテーマに入っているもの（共通のテーマの数つき） */
+export function listRelatedCandidates(db: SQLiteDatabase, cardId: number, bookId: number) {
+  return db.getAllAsync<CardRow & { shared: number }>(
+    `
+    SELECT * FROM (
+      ${CARD_ROW_SELECT.replace(
+        'SELECT c.*',
+        `SELECT c.*, (SELECT COUNT(*) FROM theme_cards a JOIN theme_cards b ON a.theme_id = b.theme_id
+                      WHERE a.card_id = c.id AND b.card_id = ?) AS shared`,
+      )}
+      WHERE c.book_id <> ?
+    ) WHERE shared > 0
+    `,
+    cardId,
+    bookId,
+  );
+}
+
+/** 2枚のカードをつなぐ（すでにどちら向きでもつながっていれば何もしない） */
+export async function linkCards(db: SQLiteDatabase, fromId: number, toId: number, label: string) {
+  await db.runAsync(
+    `INSERT INTO card_links (from_card_id, to_card_id, label)
+     SELECT ?, ?, ? WHERE NOT EXISTS (
+       SELECT 1 FROM card_links
+       WHERE (from_card_id = ? AND to_card_id = ?) OR (from_card_id = ? AND to_card_id = ?))`,
+    fromId,
+    toId,
+    label,
+    fromId,
+    toId,
+    toId,
+    fromId,
+  );
+}
+
 /** すでに回答済みの問い（同じ問いを繰り返し出さないため） */
 export async function listAnsweredPrompts(db: SQLiteDatabase, cardId: number) {
   const rows = await db.getAllAsync<{ prompt: string }>(
