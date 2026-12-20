@@ -11,7 +11,7 @@ export function ThemeChips({ themes }: { themes: { id: number; name: string }[] 
   return (
     <View style={styles.row}>
       {themes.map((theme) => (
-        <Link key={theme.id} href={{ pathname: '/theme/[id]', params: { id: String(theme.id) } }} asChild>
+        <Link key={theme.id} dismissTo href={{ pathname: '/theme/[id]', params: { id: String(theme.id) } }} asChild>
           <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })} accessibilityRole="link">
             <ThemedView type="backgroundSelected" style={styles.chip}>
               <ThemedText type="small">{theme.name}</ThemedText>

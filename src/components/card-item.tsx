@@ -99,7 +99,7 @@ export function CardItem({
   label?: string | null;
 }) {
   return (
-    <Link href={{ pathname: '/card/[id]', params: { id: String(card.id) } }} asChild>
+    <Link dismissTo href={{ pathname: '/card/[id]', params: { id: String(card.id) } }} asChild>
       <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
         <ThemedView type="backgroundElement" style={styles.card}>
           <CardFace card={card} showBook={showBook} label={label} />
