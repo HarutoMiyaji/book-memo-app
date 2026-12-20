@@ -12,7 +12,6 @@ import {
   getTheme,
   listCompares,
   listThemeCards,
-  removeCardFromTheme,
   saveCompare,
   type ThemeCompare,
 } from '@/db/themes';
@@ -52,19 +51,6 @@ export default function ThemeScreen() {
     await saveCompare(db, id, a.id, b.id, verdict, note);
     await reload();
   };
-
-  const remove = (card: CardRow) =>
-    Alert.alert('このカードをテーマから外しますか？', 'カード自体は消えません。比べた答えは消えます。', [
-      { text: 'キャンセル', style: 'cancel' },
-      {
-        text: '外す',
-        style: 'destructive',
-        onPress: async () => {
-          await removeCardFromTheme(db, id, card.id);
-          await reload();
-        },
-      },
-    ]);
 
   const undo = (c: ThemeCompare) =>
     Alert.alert('答えを取り消しますか？', 'もう一度考え直せます。', [
@@ -137,18 +123,7 @@ export default function ThemeScreen() {
             />
           ) : null}
           {cards.map((card) => (
-            <View key={card.id} style={styles.cardBlock}>
-              <CardItem card={card} showBook />
-              <Pressable
-                onPress={() => remove(card)}
-                accessibilityRole="button"
-                hitSlop={8}
-                style={({ pressed }) => [styles.removeButton, { opacity: pressed ? 0.6 : 1 }]}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  テーマから外す
-                </ThemedText>
-              </Pressable>
-            </View>
+            <CardItem key={card.id} card={card} showBook />
           ))}
           <Button
             variant="secondary"
@@ -292,8 +267,6 @@ function CompareQuestion({
 }
 
 const styles = StyleSheet.create({
-  cardBlock: { gap: Spacing.one },
-  removeButton: { alignSelf: 'flex-end', paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   quoteGroup: { gap: Spacing.two },
   versus: { textAlign: 'center' },
   tabs: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 2 },
