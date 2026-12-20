@@ -60,7 +60,6 @@ export function CardFace({
         <ThemedText numberOfLines={5}>{card.type === 'quote' ? `「${card.body}」` : card.body}</ThemedText>
       </View>
 
-      <View style={[styles.divider, { backgroundColor: theme.textSecondary }]} />
       <View style={styles.footer}>
         <View style={styles.kind}>
           <View style={[styles.dot, { backgroundColor: info.color }]} />
@@ -115,7 +114,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   flex: { flex: 1 },
   mine: { borderRadius: 10, borderWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, gap: 2 },
-  divider: { height: StyleSheet.hairlineWidth, opacity: 0.35 },
   footer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
