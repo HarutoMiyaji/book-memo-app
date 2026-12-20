@@ -102,6 +102,25 @@ export function removeCardFromTheme(db: SQLiteDatabase, themeId: number, cardId:
   return db.withTransactionAsync(() => detachCard(db, themeId, cardId));
 }
 
+/** 複数のカードをまとめてテーマから外す（カード自体は消えない） */
+export function removeCardsFromTheme(db: SQLiteDatabase, themeId: number, cardIds: number[]) {
+  return db.withTransactionAsync(async () => {
+    for (const cardId of cardIds) await detachCard(db, themeId, cardId);
+  });
+}
+
+/** 複数のカードを、いまのテーマから外して別のテーマへ入れる */
+export function moveCardsToTheme(db: SQLiteDatabase, fromId: number, toId: number, cardIds: number[]) {
+  return db.withTransactionAsync(async () => {
+    const now = Date.now();
+    for (const cardId of cardIds) {
+      await detachCard(db, fromId, cardId);
+      await db.runAsync('INSERT OR IGNORE INTO theme_cards (theme_id, card_id, added_at) VALUES (?, ?, ?)', toId, cardId, now);
+    }
+    await db.runAsync('UPDATE themes SET updated_at = ? WHERE id = ?', now, toId);
+  });
+}
+
 /** トランザクションの中で使う、カードを外す処理（トランザクションは入れ子にできない） */
 async function detachCard(db: SQLiteDatabase, themeId: number, cardId: number) {
   await db.runAsync('DELETE FROM theme_cards WHERE theme_id = ? AND card_id = ?', themeId, cardId);

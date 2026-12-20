@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { CardFace, CardItem } from '@/components/card-item';
+import { OptionSheet } from '@/components/option-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, EmptyState, Field, Panel, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -12,9 +13,13 @@ import {
   getTheme,
   listCompares,
   listThemeCards,
+  listThemes,
+  moveCardsToTheme,
+  removeCardsFromTheme,
   saveCompare,
   type ThemeCompare,
 } from '@/db/themes';
+import { trashCard } from '@/db/trash';
 import type { CardRow } from '@/db/types';
 import { pendingComparisons, VERDICT_LABELS, type Verdict } from '@/domain/themes';
 import { useDbQuery } from '@/hooks/use-db-query';
@@ -27,14 +32,18 @@ export default function ThemeScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [skipped, setSkipped] = useState(0);
   const [tab, setTab] = useState<Tab>('cards');
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [moving, setMoving] = useState(false);
   const { data, reload, db } = useDbQuery(async (db) => ({
     theme: await getTheme(db, id),
     cards: await listThemeCards(db, id),
     compares: await listCompares(db, id),
+    themes: await listThemes(db),
   }));
 
   if (!data) return <StackScreen>{null}</StackScreen>;
-  const { theme, cards, compares } = data;
+  const { theme, cards, compares, themes } = data;
   if (!theme) {
     return (
       <StackScreen>
@@ -52,6 +61,49 @@ export default function ThemeScreen() {
     await reload();
   };
 
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected([]);
+  };
+  const toggle = (cardId: number) =>
+    setSelected((s) => (s.includes(cardId) ? s.filter((x) => x !== cardId) : [...s, cardId]));
+  const selectedCount = selected.length;
+
+  const detach = () =>
+    Alert.alert(`${selectedCount}件をテーマから外しますか？`, 'カード自体は消えません。比べた答えは消えます。', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '外す',
+        style: 'destructive',
+        onPress: async () => {
+          await removeCardsFromTheme(db, id, selected);
+          stopSelecting();
+          await reload();
+        },
+      },
+    ]);
+
+  const destroy = () =>
+    Alert.alert(`${selectedCount}件のカードを削除しますか？`, '「最近削除した項目」に移り、30日間は戻せます。', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除',
+        style: 'destructive',
+        onPress: async () => {
+          for (const cardId of selected) await trashCard(db, cardId);
+          stopSelecting();
+          await reload();
+        },
+      },
+    ]);
+
+  const moveTo = async (toId: number) => {
+    setMoving(false);
+    await moveCardsToTheme(db, id, toId, selected);
+    stopSelecting();
+    await reload();
+  };
+
   const undo = (c: ThemeCompare) =>
     Alert.alert('答えを取り消しますか？', 'もう一度考え直せます。', [
       { text: 'キャンセル', style: 'cancel' },
@@ -66,7 +118,35 @@ export default function ThemeScreen() {
     ]);
 
   return (
-    <StackScreen>
+    <StackScreen
+      footer={
+        selecting && tab === 'cards' ? (
+          <View style={styles.actionBar}>
+            <Button
+              style={styles.flex}
+              variant="secondary"
+              label="外す"
+              onPress={detach}
+              disabled={selectedCount === 0}
+            />
+            <Button style={styles.flex} label="移す" onPress={() => setMoving(true)} disabled={selectedCount === 0} />
+            <Button
+              style={styles.flex}
+              variant="danger"
+              label="削除"
+              onPress={destroy}
+              disabled={selectedCount === 0}
+            />
+          </View>
+        ) : undefined
+      }>
+      <OptionSheet
+        visible={moving}
+        title={`${selectedCount}件を移すテーマ`}
+        options={themes.filter((th) => th.id !== id).map((th) => ({ value: String(th.id), label: th.name }))}
+        onSelect={(v) => moveTo(Number(v))}
+        onClose={() => setMoving(false)}
+      />
       <Stack.Screen
         options={{
           title: theme.name,
@@ -106,7 +186,10 @@ export default function ThemeScreen() {
 
       <Tabs
         value={tab}
-        onChange={setTab}
+        onChange={(next) => {
+          stopSelecting();
+          setTab(next);
+        }}
         items={[
           { key: 'cards', label: `カード ${cards.length}` },
           { key: 'think', label: '考えてみよう', badge: pending.length },
@@ -122,14 +205,45 @@ export default function ThemeScreen() {
               description="別の本のカードを入れると、「考えてみよう」で「この2つの主張は同じ？違う？」と問いかけます。"
             />
           ) : null}
-          {cards.map((card) => (
-            <CardItem key={card.id} card={card} showBook />
-          ))}
-          <Button
-            variant="secondary"
-            label="＋ カードを追加"
-            onPress={() => router.push({ pathname: '/theme/add', params: { id: String(id) } })}
-          />
+          {cards.length > 0 ? (
+            <View style={styles.selectRow}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                {selecting ? `${selectedCount}件を選択中` : ''}
+              </ThemedText>
+              <Pressable
+                onPress={() => (selecting ? stopSelecting() : setSelecting(true))}
+                accessibilityRole="button"
+                hitSlop={8}>
+                <ThemedText style={styles.selectLabel}>{selecting ? '完了' : '選択'}</ThemedText>
+              </Pressable>
+            </View>
+          ) : null}
+          {cards.map((card) =>
+            selecting ? (
+              <Pressable
+                key={card.id}
+                onPress={() => toggle(card.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: selected.includes(card.id) }}
+                style={[styles.pick, selected.includes(card.id) && styles.picked]}>
+                <View style={[styles.check, selected.includes(card.id) && styles.checkOn]}>
+                  {selected.includes(card.id) ? <ThemedText style={styles.checkMark}>✓</ThemedText> : null}
+                </View>
+                <View style={styles.flex} pointerEvents="none">
+                  <CardItem card={card} showBook />
+                </View>
+              </Pressable>
+            ) : (
+              <CardItem key={card.id} card={card} showBook />
+            ),
+          )}
+          {!selecting ? (
+            <Button
+              variant="secondary"
+              label="＋ カードを追加"
+              onPress={() => router.push({ pathname: '/theme/add', params: { id: String(id) } })}
+            />
+          ) : null}
         </>
       ) : null}
 
@@ -269,6 +383,14 @@ function CompareQuestion({
 const styles = StyleSheet.create({
   quoteGroup: { gap: Spacing.two },
   versus: { textAlign: 'center' },
+  actionBar: { flexDirection: 'row', gap: Spacing.two },
+  selectRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+  selectLabel: { color: ACCENT, fontWeight: '700' },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 16, borderWidth: 2, borderColor: 'transparent' },
+  picked: { borderColor: ACCENT },
+  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8a8a8f', alignItems: 'center', justifyContent: 'center', marginLeft: Spacing.one },
+  checkOn: { backgroundColor: ACCENT, borderColor: ACCENT },
+  checkMark: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700' },
   tabs: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 2 },
   tab: {
     flex: 1,
