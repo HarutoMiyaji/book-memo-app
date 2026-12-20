@@ -1,4 +1,5 @@
 import { Link, router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -25,6 +26,7 @@ import { getShelfSort, setShelfSort } from '@/lib/shelf-sort';
 
 export default function BookshelfScreen() {
   const { data: allBooks } = useDbQuery(listBooks);
+  const theme = useTheme();
   const [sort, setSort] = useState<ShelfSort>(getShelfSort);
   const [filter, setFilter] = useState<ShelfFilter>('all');
   const [sheet, setSheet] = useState<'sort' | 'filter' | null>(null);
@@ -43,7 +45,24 @@ export default function BookshelfScreen() {
   return (
     <TabScreen
       title="本棚"
-      right={<Button small label="＋ 本を登録" onPress={() => router.push('/book/new')} />}>
+      right={
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => router.push('/search')}
+            accessibilityRole="button"
+            accessibilityLabel="検索"
+            hitSlop={8}
+            style={({ pressed }) => [styles.searchButton, { opacity: pressed ? 0.6 : 1 }]}>
+            <SymbolView
+              name="magnifyingglass"
+              size={22}
+              tintColor={theme.text}
+              fallback={<ThemedText>検索</ThemedText>}
+            />
+          </Pressable>
+          <Button small label="＋ 本を登録" onPress={() => router.push('/book/new')} />
+        </View>
+      }>
       {allBooks && allBooks.length >= 2 ? (
         <View style={styles.toolbar}>
           <ToolbarButton
@@ -224,6 +243,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   rowBody: { flex: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  searchButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   toolbarButton: {
     flexDirection: 'row',

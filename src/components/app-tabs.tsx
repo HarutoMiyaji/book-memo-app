@@ -37,10 +37,10 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="search">
-        <NativeTabs.Trigger.Label>検索</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="records">
+        <NativeTabs.Trigger.Label>記録</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          sf="magnifyingglass"
+          sf="chart.bar"
           src={require('@/assets/images/tabIcons/explore.png')}
           renderingMode="template"
         />
