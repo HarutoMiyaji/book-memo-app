@@ -13,7 +13,7 @@ const APP_ID = 'book-memo-app';
 const TABLES: Record<string, string[]> = {
   // 表紙画像はファイルに含めない（復元後に ISBN から取り直す）
   books: ['id', 'title', 'author', 'status', 'isbn', 'created_at', 'updated_at', 'finished_at'],
-  cards: ['id', 'book_id', 'type', 'body', 'page', 'prompt', 'created_at', 'updated_at'],
+  cards: ['id', 'book_id', 'type', 'body', 'page', 'prompt', 'created_at', 'updated_at', 'practice_at'],
   card_links: ['id', 'from_card_id', 'to_card_id', 'label'],
   review_items: ['card_id', 'front', 'fsrs', 'due_at'],
   review_logs: ['id', 'card_id', 'rating', 'reviewed_at'],

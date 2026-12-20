@@ -10,6 +10,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { HeaderCancel } from '@/components/header-cancel';
 import { DATABASE_NAME, migrateDatabase } from '@/db/schema';
 import { purgeOldTrash } from '@/db/trash';
+import { syncPracticeNotifications } from '@/lib/practice-reminder';
 import { configureNotificationHandler } from '@/lib/review-reminder';
 import { applyThemePreference, getThemePreference } from '@/lib/theme-preference';
 
@@ -23,6 +24,7 @@ const modalCancel = () => <HeaderCancel />;
 async function initDatabase(db: SQLiteDatabase) {
   await migrateDatabase(db);
   await purgeOldTrash(db);
+  await syncPracticeNotifications(db);
 }
 
 export default function RootLayout() {

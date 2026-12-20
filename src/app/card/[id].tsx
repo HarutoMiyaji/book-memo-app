@@ -6,7 +6,7 @@ import { CardItem, CardTypeBadge } from '@/components/card-item';
 import { ThemeChips } from '@/components/theme-chips';
 import { ThemePicker } from '@/components/theme-picker';
 import { ThemedText } from '@/components/themed-text';
-import { ACCENT, Button, Field, Panel, Section, StackScreen } from '@/components/ui';
+import { ACCENT, Button, Chip, Field, Panel, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
   createCard,
@@ -15,6 +15,7 @@ import {
   listAnsweredPrompts,
   listLinkedCards,
   listRelatedCandidates,
+  setPracticeAt,
   starCard,
   unlinkCards,
   unstarCard,
@@ -23,7 +24,9 @@ import {
 import { listCardThemes, listThemes, setCardThemes } from '@/db/themes';
 import { trashCard } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
+import { PRACTICE_OPTIONS, practiceDateFromNow, practiceLabelFromNow, type PracticeOption } from '@/domain/practice';
 import { rankRelated } from '@/domain/related';
+import { ensureNotificationPermission, syncPracticeNotifications } from '@/lib/practice-reminder';
 import { PROMPTS, type Prompt } from '@/lib/prompts';
 
 export default function CardDetailScreen() {
@@ -66,6 +69,14 @@ export default function CardDetailScreen() {
 
   const connect = async (toId: number) => {
     await linkCards(db, cardId, toId, '関連');
+    await reload();
+  };
+
+  // 実践カード: 「試す日」を決めると、その日に「試してみた？」と尋ねる
+  const choosePractice = async (option: PracticeOption | null) => {
+    await setPracticeAt(db, cardId, option ? practiceDateFromNow(option) : null);
+    if (option) await ensureNotificationPermission();
+    await syncPracticeNotifications(db);
     await reload();
   };
 
@@ -247,6 +258,31 @@ export default function CardDetailScreen() {
           accessibilityLabel="復習に出す"
         />
       </Panel>
+
+      {card.type === 'action' ? (
+        <Panel>
+          <ThemedText type="smallBold">いつ試す？</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {card.practice_at != null
+              ? `${practiceLabelFromNow(card.practice_at)}に、試してみたか尋ねます`
+              : '日を決めると、その日に「試してみた？」と尋ねます'}
+          </ThemedText>
+          <View style={styles.row}>
+            {PRACTICE_OPTIONS.map((o) => (
+              <Chip key={o.value} label={o.label} selected={false} onPress={() => choosePractice(o.value)} />
+            ))}
+          </View>
+          {card.practice_at != null ? (
+            <Button
+              small
+              variant="secondary"
+              label="取り消す"
+              style={styles.alignStart}
+              onPress={() => choosePractice(null)}
+            />
+          ) : null}
+        </Panel>
+      ) : null}
 
       {prompts.length > 0 ? (
         <Section title="考えを深める">

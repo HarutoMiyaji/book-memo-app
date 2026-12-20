@@ -53,6 +53,8 @@ export type Card = {
   prompt: string | null;
   created_at: number;
   updated_at: number;
+  /** 実践カードを試したか尋ねる日時（UNIX ミリ秒）。決めていなければ null */
+  practice_at: number | null;
 };
 
 /** 一覧表示用: 本のタイトルと復習対象かどうかを含む */

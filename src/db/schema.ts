@@ -161,6 +161,10 @@ const MIGRATIONS: string[] = [
 
   DROP TABLE theme_map;
   `,
+  // v8: 実践カードを「いつ試すか」（この日時になったら「試してみた？」と尋ねる。UNIX ミリ秒。なければ NULL）
+  `
+  ALTER TABLE cards ADD COLUMN practice_at INTEGER;
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

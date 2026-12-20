@@ -223,6 +223,31 @@ export function listRelatedCandidates(db: SQLiteDatabase, cardId: number, bookId
   );
 }
 
+/** 実践カードを「いつ試すか」を決める（null で取り消し）。cards の更新日時は変えない */
+export async function setPracticeAt(db: SQLiteDatabase, cardId: number, at: number | null) {
+  await db.runAsync('UPDATE cards SET practice_at = ? WHERE id = ?', at, cardId);
+}
+
+/** 試す日が来ている実践カード（古い順） */
+export function listDuePractices(db: SQLiteDatabase) {
+  return db.getAllAsync<CardRow>(
+    `${CARD_ROW_SELECT}
+     WHERE c.type = 'action' AND c.practice_at IS NOT NULL AND c.practice_at <= ?
+     ORDER BY c.practice_at ASC LIMIT 50`,
+    Date.now(),
+  );
+}
+
+/** これから試す日が来る実践カードの日時（通知を入れるため） */
+export function listUpcomingPracticeTimes(db: SQLiteDatabase) {
+  return db.getAllAsync<{ id: number; practice_at: number }>(
+    `SELECT id, practice_at FROM cards
+     WHERE type = 'action' AND practice_at IS NOT NULL AND practice_at > ?
+     ORDER BY practice_at ASC LIMIT 50`,
+    Date.now(),
+  );
+}
+
 /** 2枚のカードをつなぐ（すでにどちら向きでもつながっていれば何もしない） */
 export async function linkCards(db: SQLiteDatabase, fromId: number, toId: number, label: string) {
   await db.runAsync(

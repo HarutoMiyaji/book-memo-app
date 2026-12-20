@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
 
+import { PRACTICE_NOTIFICATION_PREFIX } from '@/lib/practice-reminder';
+
 const KEY = 'review-reminder';
 
 export type ReminderSetting = { enabled: boolean; hour: number; minute: number };
@@ -21,7 +23,12 @@ export function getReminderSetting(): ReminderSetting {
  * 通知を許可されなかったら false を返す（設定はオフのまま）。
  */
 export async function saveReminderSetting(setting: ReminderSetting) {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // 毎日の復習の通知だけを入れ直す（実践カードの通知は残す）
+  for (const n of await Notifications.getAllScheduledNotificationsAsync()) {
+    if (!n.identifier.startsWith(PRACTICE_NOTIFICATION_PREFIX)) {
+      await Notifications.cancelScheduledNotificationAsync(n.identifier);
+    }
+  }
 
   if (setting.enabled) {
     const current = await Notifications.getPermissionsAsync();

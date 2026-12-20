@@ -4,9 +4,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CardTypeBadge } from '@/components/card-item';
 import { ThemedText } from '@/components/themed-text';
-import { Button, EmptyState, Panel, TabScreen } from '@/components/ui';
+import { Button, EmptyState, Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { getReviewStats, gradeReview, listDueReviews, type ReviewRow } from '@/db/queries';
+import {
+  getReviewStats,
+  gradeReview,
+  listDuePractices,
+  listDueReviews,
+  setPracticeAt,
+  type ReviewRow,
+} from '@/db/queries';
+import { postponeDateFromNow } from '@/domain/practice';
+import { syncPracticeNotifications } from '@/lib/practice-reminder';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { deserializeCard, formatInterval, getScheduler, GRADES, type GradeRating } from '@/lib/fsrs';
 
@@ -14,6 +23,7 @@ export default function ReviewScreen() {
   const { data, reload, db } = useDbQuery(async (db) => ({
     due: await listDueReviews(db),
     stats: await getReviewStats(db),
+    practices: await listDuePractices(db),
   }));
   const [flipped, setFlipped] = useState(false);
   const [intervals, setIntervals] = useState<Record<number, string>>({});
@@ -48,7 +58,15 @@ export default function ReviewScreen() {
   };
 
   if (!data) return <TabScreen title="復習">{null}</TabScreen>;
-  const { due, stats } = data;
+  const { due, stats, practices } = data;
+
+  // 「試してみた？」への答え。「試した」はカードを開いて結果を書けるようにする
+  const answerPractice = async (cardId: number, answer: 'done' | 'later' | 'drop') => {
+    await setPracticeAt(db, cardId, answer === 'later' ? postponeDateFromNow() : null);
+    await syncPracticeNotifications(db);
+    await reload();
+    if (answer === 'done') router.push({ pathname: '/card/[id]', params: { id: String(cardId) } });
+  };
 
   return (
     <TabScreen title="復習">
@@ -57,6 +75,24 @@ export default function ReviewScreen() {
         <Stat label="今日やった" value={stats.reviewed_today} />
         <Stat label="復習カード" value={stats.total} />
       </View>
+
+      {practices.length > 0 ? (
+        <Section title="試してみた？">
+          {practices.map((p) => (
+            <Panel key={p.id}>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                『{p.book_title}』{p.page != null ? ` p.${p.page}` : ''}
+              </ThemedText>
+              <ThemedText numberOfLines={4}>{p.body}</ThemedText>
+              <View style={styles.practiceButtons}>
+                <Button small label="試した" onPress={() => answerPractice(p.id, 'done')} />
+                <Button small variant="secondary" label="まだ（1週間後）" onPress={() => answerPractice(p.id, 'later')} />
+                <Button small variant="secondary" label="やめる" onPress={() => answerPractice(p.id, 'drop')} />
+              </View>
+            </Panel>
+          ))}
+        </Section>
+      ) : null}
 
       {current ? (
         <>
@@ -143,6 +179,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: Spacing.two },
+  practiceButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   stat: { flex: 1, alignItems: 'center', gap: 0 },
   statValue: { fontSize: 24, lineHeight: 32, fontWeight: 700 },
   flashcard: { minHeight: 240, padding: Spacing.three, gap: Spacing.three },

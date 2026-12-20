@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Panel } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import type { DayCount } from '@/domain/review-stats';
 import { useTheme } from '@/hooks/use-theme';
 
