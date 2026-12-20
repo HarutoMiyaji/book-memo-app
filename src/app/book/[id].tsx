@@ -8,6 +8,7 @@ import { OptionSheet } from '@/components/option-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Chip, EmptyState, Panel, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { exportBookMarkdown } from '@/db/markdown-export';
 import { getBook, listCardsForBook, updateBookStatus } from '@/db/queries';
 import { BOOK_STATUSES, bookStatusLabel, CARD_TYPES, type Book, type BookStatus, type CardType } from '@/db/types';
 import { trashBook } from '@/db/trash';
@@ -66,22 +67,36 @@ export default function BookDetailScreen() {
     ]);
   };
 
+  const exportMarkdown = async () => {
+    try {
+      await exportBookMarkdown(db, bookId);
+    } catch (e) {
+      Alert.alert('書き出せませんでした', e instanceof Error ? e.message : undefined);
+    }
+  };
+
   const openEdit = () => router.push({ pathname: '/book/edit', params: { id: String(bookId) } });
 
   // 編集・削除のような滅多に使わない操作は右上の「…」にまとめる
   const openMenu = () => {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['本の情報を編集', 'この本を削除', 'キャンセル'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        {
+          options: ['本の情報を編集', 'Markdown で書き出す', 'この本を削除', 'キャンセル'],
+          destructiveButtonIndex: 2,
+          cancelButtonIndex: 3,
+        },
         (index) => {
           if (index === 0) openEdit();
-          if (index === 1) confirmDelete();
+          if (index === 1) exportMarkdown();
+          if (index === 2) confirmDelete();
         },
       );
     } else {
       Alert.alert(book.title, undefined, [
         { text: 'キャンセル', style: 'cancel' },
         { text: '本の情報を編集', onPress: openEdit },
+        { text: 'Markdown で書き出す', onPress: exportMarkdown },
         { text: 'この本を削除', style: 'destructive', onPress: confirmDelete },
       ]);
     }
