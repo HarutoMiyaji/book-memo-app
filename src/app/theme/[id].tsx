@@ -2,9 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
-import { CardItem, CardTypeBadge } from '@/components/card-item';
+import { CardFace, CardItem } from '@/components/card-item';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Button, EmptyState, Field, Panel, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
@@ -17,7 +16,7 @@ import {
   saveCompare,
   type ThemeCompare,
 } from '@/db/themes';
-import { cardTypeInfo, type CardRow } from '@/db/types';
+import type { CardRow } from '@/db/types';
 import { pendingComparisons, VERDICT_LABELS, type Verdict } from '@/domain/themes';
 import { useDbQuery } from '@/hooks/use-db-query';
 
@@ -206,31 +205,15 @@ function CompareQuestion({
   return (
     <Panel>
       <ThemedText type="smallBold">この2つの主張は同じ？違う？</ThemedText>
-      {[a, b].map((card, index) => (
-        <View key={card.id} style={styles.quoteGroup}>
-          {index === 1 ? (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.versus}>
-              と
-            </ThemedText>
-          ) : null}
-          <ThemedView
-            type="backgroundSelected"
-            style={[styles.quote, { borderLeftColor: cardTypeInfo(card.type).color }]}>
-            <ThemedText type="smallBold" numberOfLines={2}>
-              『{card.book_title}』
-            </ThemedText>
-            <View style={styles.meta}>
-              <CardTypeBadge type={card.type} />
-              {card.page != null ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  p.{card.page}
-                </ThemedText>
-              ) : null}
-            </View>
-            <ThemedText numberOfLines={5}>{card.body}</ThemedText>
-          </ThemedView>
-        </View>
-      ))}
+      <View style={styles.quoteGroup}>
+        <CardFace card={a} showBook showThemes={false} />
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.versus}>
+        と
+      </ThemedText>
+      <View style={styles.quoteGroup}>
+        <CardFace card={b} showBook showThemes={false} />
+      </View>
       <Field value={note} onChangeText={setNote} placeholder="一言メモ（なくてもよい）" returnKeyType="done" />
       <View style={styles.buttons}>
         <Button style={styles.flex} label={VERDICT_LABELS.same} onPress={() => onAnswer(a, b, 'same', note)} />
@@ -244,15 +227,8 @@ function CompareQuestion({
 const styles = StyleSheet.create({
   cardBlock: { gap: Spacing.one },
   removeButton: { alignSelf: 'flex-end', paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
-  quoteGroup: { gap: Spacing.one },
+  quoteGroup: { gap: Spacing.two },
   versus: { textAlign: 'center' },
-  quote: {
-    gap: Spacing.one,
-    borderLeftWidth: 4,
-    borderRadius: 12,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-  },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flex: { flex: 1 },
   buttons: { flexDirection: 'row', gap: Spacing.two },
