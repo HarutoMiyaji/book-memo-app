@@ -45,7 +45,13 @@ export function AchievementToast() {
     let cancelled = false;
 
     const check = async () => {
-      const categories = buildAchievements(await getAchievementSource(db));
+      let categories;
+      try {
+        categories = buildAchievements(await getAchievementSource(db));
+      } catch {
+        // 画面を閉じた・DB を開き直したあとに数え直そうとした。次の変更のときにまた数えるので、ここでは何もしない
+        return;
+      }
       if (cancelled) return;
       const seen = readSeen();
       const keys = unlockedKeys(categories);
@@ -68,12 +74,12 @@ export function AchievementToast() {
       hideTimer.current = setTimeout(() => setToast(null), SHOW_MS);
     };
 
-    check();
+    void check();
     const subscription = addDatabaseChangeListener((event) => {
       if (!WATCHED_TABLES.has(event.tableName)) return;
       // まとめて書き込まれるので、落ち着いてから一度だけ数える
       if (checkTimer) clearTimeout(checkTimer);
-      checkTimer = setTimeout(check, 600);
+      checkTimer = setTimeout(() => void check(), 600);
     });
     return () => {
       cancelled = true;
