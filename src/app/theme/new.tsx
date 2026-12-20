@@ -1,0 +1,33 @@
+import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
+
+import { Button, Field, StackScreen } from '@/components/ui';
+import { createTheme } from '@/db/themes';
+
+/** テーマを作る（名前だけ。作ったらそのテーマの画面へ） */
+export default function NewThemeScreen() {
+  const db = useSQLiteContext();
+  const [name, setName] = useState('');
+  const trimmed = name.trim();
+
+  const save = async () => {
+    if (!trimmed) return;
+    const id = await createTheme(db, trimmed);
+    router.replace({ pathname: '/theme/[id]', params: { id: String(id) } });
+  };
+
+  return (
+    <StackScreen footer={<Button label="作る" disabled={!trimmed} onPress={save} />}>
+      <Field
+        label="テーマの名前"
+        value={name}
+        onChangeText={setName}
+        placeholder="例: 習慣化"
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={save}
+      />
+    </StackScreen>
+  );
+}

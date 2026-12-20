@@ -16,29 +16,37 @@ type Snapshot = {
   review_logs: Row[];
   /** タグは名前で持つ（戻すときに同じ名前のタグにつなぎ直す） */
   card_tags: { card_id: number; name: string }[];
+  /** テーマ関連（古いバージョンで消したものには無い） */
+  themes?: Row[];
+  theme_cards?: Row[];
+  theme_compares?: Row[];
 };
 
 export type TrashItem = {
   id: number;
-  kind: 'book' | 'card';
+  kind: 'book' | 'card' | 'theme';
   title: string;
   deleted_at: number;
-  /** 本ならカードの枚数 */
+  /** 本ならカードの枚数、テーマなら入れていたカードの枚数 */
   card_count: number;
 };
 
 async function snapshotCards(db: SQLiteDatabase, cardIds: number[]): Promise<Omit<Snapshot, 'books' | 'cards'>> {
-  if (cardIds.length === 0) return { card_links: [], review_items: [], review_logs: [], card_tags: [] };
+  if (cardIds.length === 0) {
+    return { card_links: [], review_items: [], review_logs: [], card_tags: [], theme_cards: [], theme_compares: [] };
+  }
   const ids = cardIds.join(', ');
-  const [card_links, review_items, review_logs, card_tags] = await Promise.all([
+  const [card_links, review_items, review_logs, card_tags, theme_cards, theme_compares] = await Promise.all([
     db.getAllAsync<Row>(`SELECT * FROM card_links WHERE from_card_id IN (${ids}) OR to_card_id IN (${ids})`),
     db.getAllAsync<Row>(`SELECT * FROM review_items WHERE card_id IN (${ids})`),
     db.getAllAsync<Row>(`SELECT * FROM review_logs WHERE card_id IN (${ids})`),
     db.getAllAsync<{ card_id: number; name: string }>(
       `SELECT ct.card_id, t.name FROM card_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.card_id IN (${ids})`,
     ),
+    db.getAllAsync<Row>(`SELECT * FROM theme_cards WHERE card_id IN (${ids})`),
+    db.getAllAsync<Row>(`SELECT * FROM theme_compares WHERE card_a_id IN (${ids}) OR card_b_id IN (${ids})`),
   ]);
-  return { card_links, review_items, review_logs, card_tags };
+  return { card_links, review_items, review_logs, card_tags, theme_cards, theme_compares };
 }
 
 async function saveToTrash(db: SQLiteDatabase, kind: TrashItem['kind'], title: string, snapshot: Snapshot) {
@@ -80,22 +88,52 @@ export async function trashCard(db: SQLiteDatabase, cardId: number) {
   });
 }
 
+/** テーマを「最近削除した項目」に移す（入れていたカードや、同じ？違う？の答えも一緒に。カード自体は消えない） */
+export async function trashTheme(db: SQLiteDatabase, themeId: number) {
+  await db.withTransactionAsync(async () => {
+    const themes = await db.getAllAsync<Row>('SELECT * FROM themes WHERE id = ?', themeId);
+    if (themes.length === 0) return;
+    const theme_cards = await db.getAllAsync<Row>('SELECT * FROM theme_cards WHERE theme_id = ?', themeId);
+    const theme_compares = await db.getAllAsync<Row>('SELECT * FROM theme_compares WHERE theme_id = ?', themeId);
+    await saveToTrash(db, 'theme', String(themes[0].name), {
+      books: [],
+      cards: [],
+      card_links: [],
+      review_items: [],
+      review_logs: [],
+      card_tags: [],
+      themes,
+      theme_cards,
+      theme_compares,
+    });
+    await db.runAsync('DELETE FROM themes WHERE id = ?', themeId);
+  });
+}
+
 export function listTrash(db: SQLiteDatabase) {
   return db.getAllAsync<TrashItem>(
-    `SELECT id, kind, title, deleted_at, json_array_length(payload, '$.cards') AS card_count
+    `SELECT id, kind, title, deleted_at,
+       CASE kind WHEN 'theme' THEN json_array_length(payload, '$.theme_cards')
+         ELSE json_array_length(payload, '$.cards') END AS card_count
      FROM trash ORDER BY deleted_at DESC`,
   );
 }
 
-async function insertRows(db: SQLiteDatabase, table: string, rows: Row[], onlyIf?: string) {
+/** 行を戻すときの条件（つながる相手が残っているものだけ戻す） */
+type Guard = { where: string; params: (row: Row) => (string | number | null)[] };
+
+const CARD_EXISTS = 'EXISTS (SELECT 1 FROM cards WHERE id = ?)';
+const THEME_EXISTS = 'EXISTS (SELECT 1 FROM themes WHERE id = ?)';
+
+async function insertRows(db: SQLiteDatabase, table: string, rows: Row[], guard?: Guard) {
   for (const row of rows) {
     const columns = Object.keys(row).filter((c) => /^\w+$/.test(c));
     const values = columns.map((c) => row[c]);
     const placeholders = columns.map(() => '?').join(', ');
-    const sql = onlyIf
-      ? `INSERT INTO ${table} (${columns.join(', ')}) SELECT ${placeholders} WHERE ${onlyIf}`
+    const sql = guard
+      ? `INSERT INTO ${table} (${columns.join(', ')}) SELECT ${placeholders} WHERE ${guard.where}`
       : `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`;
-    await db.runAsync(sql, ...values, ...(onlyIf ? [row.from_card_id, row.to_card_id] : []));
+    await db.runAsync(sql, ...values, ...(guard ? guard.params(row) : []));
   }
 }
 
@@ -103,11 +141,15 @@ export class RestoreError extends Error {}
 
 /** 元に戻す。カードだけを戻すとき、その本も削除されていたら RestoreError */
 export async function restoreFromTrash(db: SQLiteDatabase, trashId: number) {
-  const item = await db.getFirstAsync<{ payload: string }>('SELECT payload FROM trash WHERE id = ?', trashId);
+  const item = await db.getFirstAsync<{ kind: TrashItem['kind']; payload: string }>(
+    'SELECT kind, payload FROM trash WHERE id = ?',
+    trashId,
+  );
   if (!item) return;
   const s = JSON.parse(item.payload) as Snapshot;
+  const isCard = item.kind === 'card';
 
-  if (s.books.length === 0) {
+  if (isCard) {
     const bookId = s.cards[0]?.book_id;
     const book = await db.getFirstAsync('SELECT id FROM books WHERE id = ?', bookId ?? -1);
     if (!book) throw new RestoreError('このカードの本も削除されています。先に本を戻してください。');
@@ -116,13 +158,21 @@ export async function restoreFromTrash(db: SQLiteDatabase, trashId: number) {
   await db.withTransactionAsync(async () => {
     await insertRows(db, 'books', s.books);
     await insertRows(db, 'cards', s.cards);
+    await insertRows(db, 'themes', s.themes ?? []);
     // つながりは、両端のカードがそろっているものだけ戻す
-    await insertRows(
-      db,
-      'card_links',
-      s.card_links,
-      'EXISTS (SELECT 1 FROM cards WHERE id = ?) AND EXISTS (SELECT 1 FROM cards WHERE id = ?)',
-    );
+    await insertRows(db, 'card_links', s.card_links, {
+      where: `${CARD_EXISTS} AND ${CARD_EXISTS}`,
+      params: (r) => [r.from_card_id, r.to_card_id],
+    });
+    // テーマへの所属と答えも、テーマとカードが残っているものだけ戻す
+    await insertRows(db, 'theme_cards', s.theme_cards ?? [], {
+      where: `${THEME_EXISTS} AND ${CARD_EXISTS}`,
+      params: (r) => [r.theme_id, r.card_id],
+    });
+    await insertRows(db, 'theme_compares', s.theme_compares ?? [], {
+      where: `${THEME_EXISTS} AND ${CARD_EXISTS} AND ${CARD_EXISTS}`,
+      params: (r) => [r.theme_id, r.card_a_id, r.card_b_id],
+    });
     await insertRows(db, 'review_items', s.review_items);
     await insertRows(db, 'review_logs', s.review_logs);
     for (const t of s.card_tags) {
@@ -133,7 +183,7 @@ export async function restoreFromTrash(db: SQLiteDatabase, trashId: number) {
         t.name,
       );
     }
-    if (s.books.length === 0 && s.cards[0]) {
+    if (isCard && s.cards[0]) {
       await db.runAsync('UPDATE books SET updated_at = ? WHERE id = ?', Date.now(), s.cards[0].book_id);
     }
     await db.runAsync('DELETE FROM trash WHERE id = ?', trashId);

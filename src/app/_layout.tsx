@@ -49,6 +49,10 @@ export default function RootLayout() {
           <Stack.Screen name="card/[id]" options={{ title: 'カード' }} />
           <Stack.Screen name="tag/[name]" options={{ title: 'タグ' }} />
           <Stack.Screen name="search" options={{ title: '検索' }} />
+          <Stack.Screen name="theme/new" options={{ title: 'テーマを作る', presentation: 'modal', headerLeft: modalCancel }} />
+          <Stack.Screen name="theme/edit" options={{ title: 'テーマを編集', presentation: 'modal', headerLeft: modalCancel }} />
+          <Stack.Screen name="theme/add" options={{ title: 'カードを追加' }} />
+          <Stack.Screen name="theme/[id]" options={{ title: '' }} />
           <Stack.Screen name="achievements" options={{ title: '実績' }} />
           <Stack.Screen name="goal" options={{ title: '読書目標', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="trash" options={{ title: '最近削除した項目' }} />

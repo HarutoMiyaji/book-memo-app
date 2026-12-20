@@ -12,7 +12,7 @@ import type {
   LinkedCard,
 } from './types';
 
-const CARD_ROW_SELECT = `
+export const CARD_ROW_SELECT = `
   SELECT c.*, b.title AS book_title,
     CASE WHEN r.card_id IS NULL THEN 0 ELSE 1 END AS starred,
     (SELECT GROUP_CONCAT(t.name, ' ') FROM card_tags ct JOIN tags t ON t.id = ct.tag_id

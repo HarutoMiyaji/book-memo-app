@@ -1,0 +1,28 @@
+/** テーマに入れたカード（新しく入れた順に並べて渡す） */
+export type ThemeCardRef = { id: number; book_id: number };
+
+export type Verdict = 'same' | 'different';
+
+export const VERDICT_LABELS: Record<Verdict, string> = { same: '同じ', different: '違う' };
+
+/** 2枚のカードの組を、順番によらない1つの文字列にする（小さい id が先） */
+export function pairKey(a: number, b: number) {
+  return a < b ? `${a}-${b}` : `${b}-${a}`;
+}
+
+/**
+ * まだ答えていない「この2つの主張は同じ？違う？」の組。
+ * 別の本のカード同士だけを比べる（同じ本の中は問わない）。新しく入れたカードを含む組から先に出す。
+ */
+export function pendingComparisons(cards: ThemeCardRef[], answered: ReadonlySet<string>) {
+  const pairs: { a: ThemeCardRef; b: ThemeCardRef; rank: number }[] = [];
+  for (let i = 0; i < cards.length; i++) {
+    for (let j = i + 1; j < cards.length; j++) {
+      const a = cards[i];
+      const b = cards[j];
+      if (a.book_id === b.book_id || answered.has(pairKey(a.id, b.id))) continue;
+      pairs.push({ a, b, rank: i * cards.length + j });
+    }
+  }
+  return pairs.sort((x, y) => x.rank - y.rank).map(({ a, b }) => [a, b] as const);
+}

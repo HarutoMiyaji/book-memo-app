@@ -84,6 +84,36 @@ const MIGRATIONS: string[] = [
     deleted_at INTEGER NOT NULL
   );
   `,
+  // v5: テーマ（本をまたいでカードを集める）。theme_compares は「この2つの主張は同じ？違う？」の答え
+  // （card_a_id は card_b_id より小さい id）
+  `
+  CREATE TABLE themes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE theme_cards (
+    theme_id INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (theme_id, card_id)
+  );
+  CREATE INDEX theme_cards_card ON theme_cards(card_id);
+
+  CREATE TABLE theme_compares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme_id INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
+    card_a_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    card_b_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    verdict TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX theme_compares_pair ON theme_compares(theme_id, card_a_id, card_b_id);
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

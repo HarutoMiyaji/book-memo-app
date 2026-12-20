@@ -19,6 +19,9 @@ const TABLES: Record<string, string[]> = {
   card_tags: ['card_id', 'tag_id'],
   review_items: ['card_id', 'front', 'fsrs', 'due_at'],
   review_logs: ['id', 'card_id', 'rating', 'reviewed_at'],
+  themes: ['id', 'name', 'summary', 'created_at', 'updated_at'],
+  theme_cards: ['theme_id', 'card_id', 'added_at'],
+  theme_compares: ['id', 'theme_id', 'card_a_id', 'card_b_id', 'verdict', 'note', 'created_at'],
 };
 
 type Row = Record<string, unknown>;

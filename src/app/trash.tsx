@@ -49,10 +49,10 @@ export default function TrashScreen() {
   return (
     <StackScreen>
       <ThemedText type="small" themeColor="textSecondary">
-        削除した本とカードは、{TRASH_DAYS}日たつと完全に削除されます。押すと元に戻せます。
+        削除した本・カード・テーマは、{TRASH_DAYS}日たつと完全に削除されます。押すと元に戻せます。
       </ThemedText>
       {items && items.length === 0 ? (
-        <EmptyState title="削除した項目はありません" description="本やカードを削除すると、ここに入ります。" />
+        <EmptyState title="削除した項目はありません" description="本・カード・テーマを削除すると、ここに入ります。" />
       ) : null}
       <View style={styles.list}>
         {items?.map((item) => (
@@ -65,7 +65,11 @@ export default function TrashScreen() {
               <View style={styles.flex}>
                 <ThemedText numberOfLines={2}>{item.title}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {item.kind === 'book' ? `本（カード ${item.card_count} 枚）` : 'カード'}
+                  {item.kind === 'book'
+                    ? `本（カード ${item.card_count} 枚）`
+                    : item.kind === 'theme'
+                      ? `テーマ（カード ${item.card_count} 枚）`
+                      : 'カード'}
                 </ThemedText>
               </View>
               <ThemedText type="small" themeColor="textSecondary">
