@@ -415,23 +415,9 @@ export async function gradeReview(db: SQLiteDatabase, cardId: number, rating: Gr
   });
 }
 
-/** 連続して復習した日数（今日まだなら昨日までを数える） */
-export async function getReviewStreak(db: SQLiteDatabase) {
-  const rows = await db.getAllAsync<{ day: string }>(
-    `SELECT DISTINCT date(reviewed_at / 1000, 'unixepoch', 'localtime') AS day
-     FROM review_logs ORDER BY day DESC LIMIT 400`,
-  );
-  const days = new Set(rows.map((r) => r.day));
-  const cursor = new Date();
-  const key = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  if (!days.has(key(cursor))) cursor.setDate(cursor.getDate() - 1);
-  let streak = 0;
-  while (days.has(key(cursor))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
+/** 復習の記録（連続日数・定着率などの計算に使う） */
+export function listReviewLogs(db: SQLiteDatabase) {
+  return db.getAllAsync<{ rating: number; reviewed_at: number }>('SELECT rating, reviewed_at FROM review_logs');
 }
 
 export async function getOverallStats(db: SQLiteDatabase) {

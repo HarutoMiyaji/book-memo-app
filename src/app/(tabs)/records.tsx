@@ -3,15 +3,17 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GoalCard } from '@/components/goal-card';
 import { MonthlyChart } from '@/components/monthly-chart';
+import { ReviewDaysChart } from '@/components/review-days-chart';
 import { ThemedText } from '@/components/themed-text';
 import { Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getAchievementSource } from '@/db/achievements';
-import { getOverallStats, getReviewStreak } from '@/db/queries';
+import { getOverallStats, listReviewLogs } from '@/db/queries';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { buildAchievements, countUnlocked } from '@/domain/achievements';
 import { goalProgress } from '@/domain/goal';
 import { monthlyCounts } from '@/domain/monthly';
+import { reviewStats } from '@/domain/review-stats';
 import { getReadingGoal } from '@/lib/reading-goal';
 
 /** 記録タブ: 読書目標・統計・グラフ・実績 */
@@ -22,7 +24,7 @@ export default function RecordsScreen() {
     const goal = getReadingGoal(year);
     return {
       ...(await getOverallStats(db)),
-      streak: await getReviewStreak(db),
+      review: reviewStats(await listReviewLogs(db), Date.now()),
       achievements: countUnlocked(buildAchievements(source)),
       goal: goal ? goalProgress(goal, source.finished) : null,
       monthly: [
@@ -39,7 +41,6 @@ export default function RecordsScreen() {
           <Stat label="登録した本" value={stats?.books ?? 0} />
           <Stat label="読了" value={stats?.finished ?? 0} />
           <Stat label="カード" value={stats?.cards ?? 0} />
-          <Stat label="復習の連続日数" value={stats?.streak ?? 0} />
         </View>
         <Link href="/achievements" asChild>
           <Pressable accessibilityRole="link" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
@@ -53,14 +54,31 @@ export default function RecordsScreen() {
         </Link>
         {stats ? <MonthlyChart series={stats.monthly} /> : null}
       </Section>
+
+      <Section title="復習の記録">
+        <View style={styles.grid}>
+          <Stat label="連続日数" value={stats?.review.streak ?? 0} unit="日" />
+          <Stat label="最長の連続" value={stats?.review.longestStreak ?? 0} unit="日" />
+          <Stat
+            label="定着率（直近30日）"
+            value={stats?.review.retention != null ? Math.round(stats.review.retention * 100) : null}
+            unit="%"
+          />
+          <Stat label="復習した回数" value={stats?.review.total ?? 0} unit="回" />
+        </View>
+        {stats ? <ReviewDaysChart days={stats.review.days} /> : null}
+        <ThemedText type="small" themeColor="textSecondary">
+          定着率は、直近30日の復習で「正解」「簡単」と答えた割合です。
+        </ThemedText>
+      </Section>
     </TabScreen>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, unit }: { label: string; value: number | null; unit?: string }) {
   return (
     <Panel style={styles.stat}>
-      <ThemedText style={styles.statValue}>{value}</ThemedText>
+      <ThemedText style={styles.statValue}>{value == null ? '—' : `${value}${unit ?? ''}`}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
