@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pairKey, pendingComparisons } from './themes.ts';
+import { normalizeThemeName, pairKey, pendingComparisons } from './themes.ts';
 
 test('pairKey は順番によらず同じになる', () => {
   assert.equal(pairKey(3, 1), '1-3');
@@ -45,4 +45,11 @@ test('答えた組は出さない', () => {
     pairs.map(([a, b]) => [a.id, b.id]),
     [[3, 1]],
   );
+});
+
+test('テーマの名前は、先頭の # と空白を取ってそろえる', () => {
+  assert.equal(normalizeThemeName('#習慣'), '習慣');
+  assert.equal(normalizeThemeName('＃ 習慣 '), '習慣');
+  assert.equal(normalizeThemeName('Deep Work'), 'Deep Work');
+  assert.equal(normalizeThemeName('#'), '');
 });

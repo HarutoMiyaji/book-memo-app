@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { CARD_ROW_SELECT } from '@/db/queries';
 import type { CardRow } from '@/db/types';
-import { pairKey, type Verdict } from '@/domain/themes';
+import { normalizeThemeName, pairKey, type Verdict } from '@/domain/themes';
 
 export type Theme = {
   id: number;
@@ -41,7 +41,8 @@ export function getTheme(db: SQLiteDatabase, id: number) {
   return db.getFirstAsync<Theme>('SELECT * FROM themes WHERE id = ?', id);
 }
 
-export async function createTheme(db: SQLiteDatabase, name: string) {
+export async function createTheme(db: SQLiteDatabase, rawName: string) {
+  const name = normalizeThemeName(rawName);
   const now = Date.now();
   const result = await db.runAsync(
     'INSERT INTO themes (name, summary, created_at, updated_at) VALUES (?, ?, ?, ?)',
@@ -54,7 +55,13 @@ export async function createTheme(db: SQLiteDatabase, name: string) {
 }
 
 export function updateTheme(db: SQLiteDatabase, id: number, name: string, summary: string) {
-  return db.runAsync('UPDATE themes SET name = ?, summary = ?, updated_at = ? WHERE id = ?', name, summary, Date.now(), id);
+  return db.runAsync(
+    'UPDATE themes SET name = ?, summary = ?, updated_at = ? WHERE id = ?',
+    normalizeThemeName(name),
+    summary,
+    Date.now(),
+    id,
+  );
 }
 
 /** テーマに入れたカード（新しく入れた順） */
@@ -151,7 +158,7 @@ export function deleteCompare(db: SQLiteDatabase, id: number) {
 }
 
 export function findThemeByName(db: SQLiteDatabase, name: string) {
-  return db.getFirstAsync<Theme>('SELECT * FROM themes WHERE name = ? ORDER BY id LIMIT 1', name);
+  return db.getFirstAsync<Theme>('SELECT * FROM themes WHERE name = ? ORDER BY id LIMIT 1', normalizeThemeName(name));
 }
 
 /** テーマの名前で探す */
@@ -180,7 +187,7 @@ export function listCardThemes(db: SQLiteDatabase, cardId: number) {
 
 /** カードを入れるテーマを、名前の一覧のとおりにする（なければ作り、外れたものからは外す） */
 export async function setCardThemes(db: SQLiteDatabase, cardId: number, names: string[]) {
-  const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+  const wanted = [...new Set(names.map(normalizeThemeName).filter(Boolean))];
   await db.withTransactionAsync(async () => {
     const current = await listCardThemes(db, cardId);
     for (const theme of current) {

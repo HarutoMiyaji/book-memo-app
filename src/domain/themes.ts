@@ -31,3 +31,8 @@ export function pendingComparisons(cards: ThemeCardRef[], answered: ReadonlySet<
 export function splitThemes(themes: string | null) {
   return themes ? themes.split('\n').filter(Boolean) : [];
 }
+
+/** テーマの名前をそろえる（前後の空白と、先頭の「#」を取る。「#習慣」と「習慣」を同じテーマにするため） */
+export function normalizeThemeName(name: string) {
+  return name.trim().replace(/^[#＃\s]+/, '').trim();
+}

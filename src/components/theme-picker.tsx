@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Chip, Field } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { normalizeThemeName } from '@/domain/themes';
 
 /**
  * カードを入れるテーマを選ぶ。今あるテーマはチップで選び、新しいテーマは名前を入れて追加する。
@@ -27,7 +28,7 @@ export function ThemePicker({
     onChange(selected.includes(name) ? selected.filter((n) => n !== name) : [...selected, name]);
 
   const addDraft = () => {
-    const name = draft.trim();
+    const name = normalizeThemeName(draft);
     if (!name) return;
     if (!selected.includes(name)) onChange([...selected, name]);
     setDraft('');

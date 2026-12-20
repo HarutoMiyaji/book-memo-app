@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { Button, Field, StackScreen } from '@/components/ui';
 import { trashTheme } from '@/db/trash';
 import { getTheme, updateTheme } from '@/db/themes';
+import { normalizeThemeName } from '@/domain/themes';
 
 /** テーマの名前と、自分のまとめを書き換える。削除もここから */
 export default function EditThemeScreen() {
@@ -25,7 +26,7 @@ export default function EditThemeScreen() {
     });
   }, [db, id]);
 
-  const trimmed = name.trim();
+  const trimmed = normalizeThemeName(name);
 
   const save = async () => {
     if (!trimmed) return;

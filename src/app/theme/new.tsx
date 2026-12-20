@@ -4,12 +4,13 @@ import { useState } from 'react';
 
 import { Button, Field, StackScreen } from '@/components/ui';
 import { createTheme, findThemeByName } from '@/db/themes';
+import { normalizeThemeName } from '@/domain/themes';
 
 /** テーマを作る（名前だけ。作ったらそのテーマの画面へ） */
 export default function NewThemeScreen() {
   const db = useSQLiteContext();
   const [name, setName] = useState('');
-  const trimmed = name.trim();
+  const trimmed = normalizeThemeName(name);
 
   const save = async () => {
     if (!trimmed) return;

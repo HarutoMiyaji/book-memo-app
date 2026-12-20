@@ -129,6 +129,38 @@ const MIGRATIONS: string[] = [
   DROP TABLE card_tags;
   DROP TABLE tags;
   `,
+  // v7: 「#習慣」と「習慣」のように、先頭の # の有無だけが違うテーマを1つにまとめる（若い id のテーマに寄せる）
+  `
+  CREATE TEMP TABLE theme_map AS
+    SELECT t.id AS old_id,
+           LTRIM(TRIM(t.name), '#＃ 　') AS norm,
+           (SELECT MIN(t2.id) FROM themes t2
+            WHERE LTRIM(TRIM(t2.name), '#＃ 　') = LTRIM(TRIM(t.name), '#＃ 　')) AS keep_id
+    FROM themes t
+    WHERE LTRIM(TRIM(t.name), '#＃ 　') <> '';
+
+  INSERT OR IGNORE INTO theme_cards (theme_id, card_id, added_at)
+    SELECT m.keep_id, tc.card_id, tc.added_at
+    FROM theme_cards tc JOIN theme_map m ON m.old_id = tc.theme_id
+    WHERE m.old_id <> m.keep_id;
+
+  INSERT OR IGNORE INTO theme_compares (theme_id, card_a_id, card_b_id, verdict, note, created_at)
+    SELECT m.keep_id, c.card_a_id, c.card_b_id, c.verdict, c.note, c.created_at
+    FROM theme_compares c JOIN theme_map m ON m.old_id = c.theme_id
+    WHERE m.old_id <> m.keep_id;
+
+  UPDATE themes SET summary = COALESCE((
+      SELECT d.summary FROM themes d JOIN theme_map m ON m.old_id = d.id
+      WHERE m.keep_id = themes.id AND d.summary <> '' ORDER BY d.id LIMIT 1), '')
+    WHERE summary = '' AND id IN (SELECT keep_id FROM theme_map);
+
+  DELETE FROM themes WHERE id IN (SELECT old_id FROM theme_map WHERE old_id <> keep_id);
+
+  UPDATE themes SET name = (SELECT norm FROM theme_map WHERE old_id = themes.id)
+    WHERE id IN (SELECT old_id FROM theme_map);
+
+  DROP TABLE theme_map;
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {
