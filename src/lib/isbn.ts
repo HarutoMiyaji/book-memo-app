@@ -14,6 +14,19 @@ export type BookInfo = {
 /** Open Library の表紙（なければ 404 を返す） */
 const openLibraryCover = (isbn: string) => `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
 
+/**
+ * ISBN だけで引ける表紙画像の候補（上から順に試す）。
+ * openBD の表紙欄は空の本が多く、Google Books の API は無料枠がすぐ尽きるので、
+ * 日本の本に強い楽天ブックス・版元ドットコムの画像と、API を使わない Google Books の画像も試す。
+ * どれも URL に入るのは ISBN だけ。
+ */
+export const coverCandidates = (isbn: string) => [
+  `https://thumbnail.image.rakuten.co.jp/@0_mall/book/cabinet/${isbn.slice(-4)}/${isbn}.jpg`,
+  `https://www.hanmoto.com/bd/img/${isbn}.jpg`,
+  `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=1`,
+  openLibraryCover(isbn),
+];
+
 /** 本の裏のバーコード（EAN-13）のうち、ISBN（978/979 で始まる）だけを受け付ける */
 export function toIsbn13(data: string) {
   const digits = data.replace(/[^0-9]/g, '');
@@ -66,7 +79,7 @@ export async function lookupIsbn(isbn: string): Promise<BookInfo | null> {
       isbn,
       title: String(summary.title),
       author: cleanAuthor(String(summary.author ?? '')),
-      covers: [summary.cover, openLibraryCover(isbn)].filter(Boolean),
+      covers: [summary.cover, ...coverCandidates(isbn)].filter(Boolean),
     };
   }
 
@@ -80,7 +93,7 @@ export async function lookupIsbn(isbn: string): Promise<BookInfo | null> {
       isbn,
       title,
       author,
-      covers: [thumbnail?.replace(/^http:/, 'https:'), openLibraryCover(isbn)].filter((u): u is string => !!u),
+      covers: [thumbnail?.replace(/^http:/, 'https:'), ...coverCandidates(isbn)].filter((u): u is string => !!u),
     };
   }
 
@@ -92,7 +105,7 @@ export async function lookupIsbn(isbn: string): Promise<BookInfo | null> {
   if (ol?.title) {
     const title = ol.subtitle ? `${ol.title}: ${ol.subtitle}` : String(ol.title);
     const author = Array.isArray(ol.authors) ? ol.authors.map((a: { name: string }) => a.name).join('、') : '';
-    return { isbn, title, author, covers: [ol.cover?.medium, openLibraryCover(isbn)].filter(Boolean) };
+    return { isbn, title, author, covers: [ol.cover?.medium, ...coverCandidates(isbn)].filter(Boolean) };
   }
   return null;
 }

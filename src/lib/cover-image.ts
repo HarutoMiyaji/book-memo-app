@@ -38,9 +38,9 @@ export async function downloadCover(urls: string[]) {
     // 同じ名前だと画像のキャッシュが残るので、毎回新しい名前にする
     const file = new File(dir, `cover-${Date.now()}-${Math.floor(Math.random() * 1e6)}.jpg`);
     try {
-      const saved = await withTimeout(File.downloadFileAsync(url, file), 10000);
-      // 小さすぎるものは「画像なし」のダミー画像とみなす
-      if (saved && saved.size > 1000) return file.name;
+      const saved = await withTimeout(File.downloadFileAsync(url, file), 6000);
+      // 小さすぎるものは「画像なし」のダミー画像とみなす（Google Books の「画像なし」は約 1.3KB）
+      if (saved && saved.size > 3000) return file.name;
       if (file.exists) file.delete();
     } catch {
       if (file.exists) file.delete();
