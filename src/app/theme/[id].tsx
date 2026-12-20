@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { CardFace, CardItem } from '@/components/card-item';
 import { OptionSheet } from '@/components/option-sheet';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import { ACCENT, Button, EmptyState, Field, Panel, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
@@ -361,15 +362,15 @@ function CompareQuestion({
   return (
     <Panel>
       <ThemedText type="smallBold">この2つの主張は同じ？違う？</ThemedText>
-      <View style={styles.quoteGroup}>
+      <ThemedView type="backgroundSelected" style={styles.quoteGroup}>
         <CardFace card={a} showBook showThemes={false} />
-      </View>
+      </ThemedView>
       <ThemedText type="small" themeColor="textSecondary" style={styles.versus}>
         と
       </ThemedText>
-      <View style={styles.quoteGroup}>
+      <ThemedView type="backgroundSelected" style={styles.quoteGroup}>
         <CardFace card={b} showBook showThemes={false} />
-      </View>
+      </ThemedView>
       <Field value={note} onChangeText={setNote} placeholder="一言メモ（なくてもよい）" returnKeyType="done" />
       <View style={styles.buttons}>
         <Button style={styles.flex} label={VERDICT_LABELS.same} onPress={() => onAnswer(a, b, 'same', note)} />
@@ -381,7 +382,7 @@ function CompareQuestion({
 }
 
 const styles = StyleSheet.create({
-  quoteGroup: { gap: Spacing.two },
+  quoteGroup: { gap: Spacing.two, borderRadius: 12, padding: Spacing.two + 2 },
   versus: { textAlign: 'center' },
   actionBar: { flexDirection: 'row', gap: Spacing.two },
   selectRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
