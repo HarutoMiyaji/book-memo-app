@@ -7,9 +7,11 @@ import { ThemePicker } from '@/components/theme-picker';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { createCard, getBook, getLastPage, starCard } from '@/db/queries';
+import { createCard, getBook, getLastPage, setPracticeAt, starCard } from '@/db/queries';
 import { listThemes, setCardThemes } from '@/db/themes';
 import { CARD_TYPES, type CardType } from '@/db/types';
+import { PRACTICE_OPTIONS, practiceDateFromNow, type PracticeOption } from '@/domain/practice';
+import { ensureNotificationPermission, syncPracticeNotifications } from '@/lib/practice-reminder';
 
 const PLACEHOLDERS: Record<CardType, string> = {
   quote: '本の文章をそのまま書き写す',
@@ -27,6 +29,7 @@ export default function NewCardScreen() {
   const [body, setBody] = useState('');
   const [page, setPage] = useState('');
   const [star, setStar] = useState(false);
+  const [practice, setPractice] = useState<PracticeOption | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [themes, setThemes] = useState<string[]>([]);
   const [knownThemes, setKnownThemes] = useState<string[]>([]);
@@ -52,11 +55,18 @@ export default function NewCardScreen() {
     });
     if (themes.length > 0) await setCardThemes(db, id, themes);
     if (star) await starCard(db, id);
+    // 実践カードは、試す日を決めていればその日に「試してみた？」と尋ねる
+    if (type === 'action' && practice) {
+      await setPracticeAt(db, id, practiceDateFromNow(practice));
+      await ensureNotificationPermission();
+      await syncPracticeNotifications(db);
+    }
     if (andClose) {
       router.back();
     } else {
       setBody('');
       setStar(false);
+      setPractice(null);
       // テーマは続けて記録するときもそのまま残す（同じ話題で続けて書くことが多いため）
       setSavedCount((n) => n + 1);
     }
@@ -85,6 +95,26 @@ export default function NewCardScreen() {
           <Chip label={star ? '★ 復習する' : '☆ 復習する'} selected={star} color="#e0a800" onPress={() => setStar(!star)} />
         </View>
       </View>
+      {type === 'action' ? (
+        <>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            いつ試す？
+          </ThemedText>
+          <View style={styles.chips}>
+            {PRACTICE_OPTIONS.map((o) => (
+              <Chip
+                key={o.value}
+                label={o.label}
+                selected={practice === o.value}
+                onPress={() => setPractice(practice === o.value ? null : o.value)}
+              />
+            ))}
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            {practice ? 'その日の朝9時に「試してみた？」と尋ねます。もう一度押すと取り消せます。' : '決めなくても保存できます。'}
+          </ThemedText>
+        </>
+      ) : null}
       <ThemedText type="smallBold" themeColor="textSecondary">
         テーマ
       </ThemedText>

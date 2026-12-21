@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isPracticeDue, postponeDate, practiceDate, practiceLabel } from './practice.ts';
+import { isPracticeDue, postponeDate, practiceDate, practiceLabel, practiceOptionOf } from './practice.ts';
 
 const now = new Date(2026, 11, 21, 15, 30).getTime();
 
@@ -28,4 +28,12 @@ test('日付の表示', () => {
   assert.equal(practiceLabel(new Date(2026, 11, 20, 9).getTime(), now), '今日');
   assert.equal(practiceLabel(new Date(2026, 11, 22, 9).getTime(), now), '明日');
   assert.equal(practiceLabel(new Date(2026, 11, 28, 9).getTime(), now), '12/28');
+});
+
+test('決めてある日が、どの選択肢にあたるか', () => {
+  assert.equal(practiceOptionOf(null, now), null);
+  assert.equal(practiceOptionOf(practiceDate('tomorrow', now), now), 'tomorrow');
+  assert.equal(practiceOptionOf(practiceDate('week', now), now), 'week');
+  assert.equal(practiceOptionOf(practiceDate('month', now), now), 'month');
+  assert.equal(practiceOptionOf(new Date(2026, 11, 25, 9).getTime(), now), null);
 });

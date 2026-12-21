@@ -25,7 +25,7 @@ import {
 import { listCardThemes, listThemes, setCardThemes } from '@/db/themes';
 import { trashCard } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { PRACTICE_OPTIONS, practiceDateFromNow, practiceLabelFromNow, type PracticeOption } from '@/domain/practice';
+import { PRACTICE_OPTIONS, practiceDateFromNow, practiceLabelFromNow, practiceOptionOfNow, type PracticeOption } from '@/domain/practice';
 import { rankRelated } from '@/domain/related';
 import { ensureNotificationPermission, syncPracticeNotifications } from '@/lib/practice-reminder';
 import { PROMPTS, type Prompt } from '@/lib/prompts';
@@ -260,18 +260,30 @@ export default function CardDetailScreen() {
     card.type === 'action' ? (
       <Panel>
         <ThemedText type="smallBold">いつ試す？</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {card.practice_at != null
-            ? `${practiceLabelFromNow(card.practice_at)}に、試してみたか尋ねます`
-            : '日を決めると、その日に「試してみた？」と尋ねます'}
-        </ThemedText>
+        {card.practice_at != null ? (
+          <ThemedText type="smallBold" style={styles.practiceSet}>
+            {formatPracticeDate(card.practice_at)}（{practiceLabelFromNow(card.practice_at)}）の朝9時に「試してみた？」と尋ねます
+          </ThemedText>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            日を決めると、その日に「試してみた？」と尋ねます（決めていません）
+          </ThemedText>
+        )}
         <View style={styles.row}>
-          {PRACTICE_OPTIONS.map((o) => (
-            <Chip key={o.value} label={o.label} selected={false} onPress={() => choosePractice(o.value)} />
-          ))}
+          {PRACTICE_OPTIONS.map((o) => {
+            const selected = practiceOptionOfNow(card.practice_at) === o.value;
+            return (
+              <Chip
+                key={o.value}
+                label={o.label}
+                selected={selected}
+                onPress={() => choosePractice(selected ? null : o.value)}
+              />
+            );
+          })}
         </View>
         {card.practice_at != null ? (
-          <Button small variant="secondary" label="取り消す" style={styles.alignStart} onPress={() => choosePractice(null)} />
+          <Button small variant="secondary" label="日を決めない" style={styles.alignStart} onPress={() => choosePractice(null)} />
         ) : null}
       </Panel>
     ) : null;
@@ -421,6 +433,11 @@ export default function CardDetailScreen() {
   );
 }
 
+function formatPracticeDate(ms: number) {
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
 function formatDate(ms: number) {
   return new Date(ms).toLocaleDateString('ja-JP');
 }
@@ -438,6 +455,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   suggestion: { gap: Spacing.two },
   alignStart: { alignSelf: 'flex-start' },
+  practiceSet: { color: ACCENT },
   promptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 0 },
   promptText: {
     flex: 1,

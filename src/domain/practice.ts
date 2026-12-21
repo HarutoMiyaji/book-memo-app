@@ -25,6 +25,16 @@ export function postponeDate(now: number) {
   return practiceDate('week', now);
 }
 
+/**
+ * 決めてある日が、いま選ぶとしたらどの選択肢の日にあたるか（同じ日付なら一致とみなす）。
+ * 選んだ日から日がたつと、どれにもあたらなくなる（null）。
+ */
+export function practiceOptionOf(practiceAt: number | null, now: number): PracticeOption | null {
+  if (practiceAt == null) return null;
+  const day = startOfDay(practiceAt);
+  return PRACTICE_OPTIONS.find((o) => startOfDay(practiceDate(o.value, now)) === day)?.value ?? null;
+}
+
 /** 尋ねる日が来ているか */
 export function isPracticeDue(practiceAt: number | null, now: number) {
   return practiceAt != null && practiceAt <= now;
@@ -48,4 +58,5 @@ export function practiceLabel(practiceAt: number, now: number) {
 // 画面のコンポーネントの中では Date.now() を呼べないので、いまの時刻で計算する版を用意する
 export const practiceDateFromNow = (option: PracticeOption) => practiceDate(option, Date.now());
 export const postponeDateFromNow = () => postponeDate(Date.now());
+export const practiceOptionOfNow = (practiceAt: number | null) => practiceOptionOf(practiceAt, Date.now());
 export const practiceLabelFromNow = (practiceAt: number) => practiceLabel(practiceAt, Date.now());
