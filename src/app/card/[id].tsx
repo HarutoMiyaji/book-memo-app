@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { CardItem, CardTypeBadge } from '@/components/card-item';
+import { TabsBar } from '@/components/tabs-bar';
 import { ThemeChips } from '@/components/theme-chips';
 import { ThemePicker } from '@/components/theme-picker';
 import { ThemedText } from '@/components/themed-text';
@@ -50,6 +51,7 @@ export default function CardDetailScreen() {
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [editingThemes, setEditingThemes] = useState(false);
   const [themeDraft, setThemeDraft] = useState<string[]>([]);
+  const [tab, setTab] = useState<'deepen' | 'links' | 'review'>('deepen');
 
   if (!data) return null;
   const { card, links, answered, cardThemes, related, knownThemes } = data;
@@ -122,6 +124,18 @@ export default function CardDetailScreen() {
     await reload();
   };
 
+  const openPrompt = (p: Prompt) => {
+    setActivePrompt(p);
+    setAnswer('');
+  };
+
+  const closePrompt = () => {
+    setActivePrompt(null);
+    setAnswer('');
+  };
+
+  const skipPrompt = (p: Prompt) => setSkipped((s) => new Set(s).add(p.text));
+
   const saveAnswer = async () => {
     if (!activePrompt || !answer.trim()) return;
     await createCard(db, {
@@ -170,6 +184,220 @@ export default function CardDetailScreen() {
     }
   };
 
+  // ---- 画面のパーツ（3つの案で組み合わせを変える） ----
+
+  const header = (
+    <Panel style={styles.cardPanel}>
+      <View style={styles.meta}>
+        <CardTypeBadge type={card.type} />
+        <ThemedText type="small" themeColor="textSecondary">
+          {[card.page != null ? `p.${card.page}` : null, formatDate(card.created_at)].filter(Boolean).join(' ・ ')}
+        </ThemedText>
+      </View>
+      {card.prompt ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Q. {card.prompt}
+        </ThemedText>
+      ) : null}
+      {editing ? (
+        <>
+          <Field value={draft} onChangeText={setDraft} multiline autoFocus />
+          <View style={styles.row}>
+            <Button small label="保存" onPress={saveEdit} disabled={!draft.trim()} />
+            <Button small variant="secondary" label="キャンセル" onPress={() => setEditing(false)} />
+          </View>
+        </>
+      ) : (
+        <Pressable onPress={startEdit} accessibilityRole="button" accessibilityHint="タップして本文を編集">
+          <ThemedText style={[styles.body, card.type === 'quote' && styles.quote]}>
+            {card.type === 'quote' ? `「${card.body}」` : card.body}
+          </ThemedText>
+        </Pressable>
+      )}
+    </Panel>
+  );
+
+  const themesBlock = editingThemes ? (
+    <Panel>
+      <ThemedText type="smallBold" themeColor="textSecondary">
+        テーマ
+      </ThemedText>
+      <ThemePicker selected={themeDraft} known={knownThemes} onChange={setThemeDraft} />
+      <View style={styles.row}>
+        <Button small label="保存" onPress={saveThemes} />
+        <Button small variant="secondary" label="キャンセル" onPress={() => setEditingThemes(false)} />
+      </View>
+    </Panel>
+  ) : (
+    <View style={styles.tagRow}>
+      <View style={styles.flex}>
+        <ThemeChips themes={cardThemes} />
+      </View>
+      <Pressable onPress={startThemeEdit} hitSlop={8} accessibilityRole="button">
+        <ThemedText type="linkPrimary">{cardThemes.length > 0 ? 'テーマを編集' : '＋ テーマに入れる'}</ThemedText>
+      </Pressable>
+    </View>
+  );
+
+  const reviewPanel = (
+    <Panel style={styles.reviewRow}>
+      <View style={styles.flex}>
+        <ThemedText type="smallBold">復習に出す</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          忘れかけたころに「復習」タブで出題されます
+        </ThemedText>
+      </View>
+      <Switch
+        value={card.starred === 1}
+        onValueChange={setStarred}
+        trackColor={{ true: ACCENT }}
+        accessibilityLabel="復習に出す"
+      />
+    </Panel>
+  );
+
+  const practicePanel =
+    card.type === 'action' ? (
+      <Panel>
+        <ThemedText type="smallBold">いつ試す？</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {card.practice_at != null
+            ? `${practiceLabelFromNow(card.practice_at)}に、試してみたか尋ねます`
+            : '日を決めると、その日に「試してみた？」と尋ねます'}
+        </ThemedText>
+        <View style={styles.row}>
+          {PRACTICE_OPTIONS.map((o) => (
+            <Chip key={o.value} label={o.label} selected={false} onPress={() => choosePractice(o.value)} />
+          ))}
+        </View>
+        {card.practice_at != null ? (
+          <Button small variant="secondary" label="取り消す" style={styles.alignStart} onPress={() => choosePractice(null)} />
+        ) : null}
+      </Panel>
+    ) : null;
+
+  const answerPanel = activePrompt ? (
+    <Panel>
+      <ThemedText type="smallBold">{activePrompt.text}</ThemedText>
+      <Field value={answer} onChangeText={setAnswer} multiline autoFocus placeholder="答えを書く" />
+      <View style={styles.row}>
+        <Button small label="保存" onPress={saveAnswer} disabled={!answer.trim()} />
+        <Button small variant="secondary" label="やめる" onPress={closePrompt} />
+      </View>
+    </Panel>
+  ) : null;
+
+  // 問いの一覧（縦）。答え中の問いは、その場で入力欄に変わる
+  const promptsList = (
+    <>
+      <ThemedText type="small" themeColor="textSecondary">
+        問いに答えると、このカードにつながる新しいカードになります。
+      </ThemedText>
+      {prompts.map((p) =>
+        activePrompt?.text === p.text ? (
+          <View key={p.text}>{answerPanel}</View>
+        ) : (
+          <Panel key={p.text} style={styles.promptRow}>
+            <Pressable style={styles.promptText} onPress={() => openPrompt(p)} accessibilityRole="button" accessibilityHint="タップして答える">
+              <ThemedText style={styles.flex}>{p.text}</ThemedText>
+              <ThemedText themeColor="textSecondary">›</ThemedText>
+            </Pressable>
+            <Pressable
+              hitSlop={6}
+              onPress={() => skipPrompt(p)}
+              accessibilityRole="button"
+              accessibilityLabel={`「${p.text}」をスキップ`}
+              style={styles.skip}>
+              <ThemedText type="small" themeColor="textSecondary">
+                ✕
+              </ThemedText>
+            </Pressable>
+          </Panel>
+        ),
+      )}
+    </>
+  );
+
+  const suggestionsList = (
+    <>
+      <ThemedText type="small" themeColor="textSecondary">
+        同じテーマに入っている、別の本のカードです。
+      </ThemedText>
+      {suggestions.map((s) => (
+        <View key={s.id} style={styles.suggestion}>
+          <CardItem card={s} showBook />
+          <Button small variant="secondary" label="このカードとつなげる" style={styles.alignStart} onPress={() => connect(s.id)} />
+        </View>
+      ))}
+    </>
+  );
+
+  const connectButton = (
+    <Button
+      small
+      variant="secondary"
+      label="カードをつなげる"
+      style={styles.alignStart}
+      onPress={() => router.push({ pathname: '/card/link', params: { id: String(cardId) } })}
+    />
+  );
+
+  const linksList = (
+    <>
+      {links.map((l) => (
+        <View key={`${l.direction}-${l.id}`} style={styles.suggestion}>
+          <CardItem card={l} label={l.direction === 'from' ? (l.label ?? '関連') : `${l.label ?? '関連'}の元`} />
+          <Pressable onPress={() => confirmUnlink(l.id)} hitSlop={8} accessibilityRole="button" style={styles.alignStart}>
+            <ThemedText type="small" themeColor="textSecondary">
+              つながりを外す
+            </ThemedText>
+          </Pressable>
+        </View>
+      ))}
+      {connectButton}
+    </>
+  );
+
+  // 「深める／つながり／復習」をタブで切り替える（1画面に1つの役割だけ出す）
+  const body = (
+    <>
+      {header}
+      {themesBlock}
+      <TabsBar
+        tabs={[
+          { key: 'deepen', label: '深める' },
+          { key: 'links', label: links.length + suggestions.length > 0 ? `つながり ${links.length}` : 'つながり' },
+          { key: 'review', label: '復習' },
+        ]}
+        selected={tab}
+        onSelect={setTab}
+      />
+      {tab === 'deepen' ? (
+        <>
+          {practicePanel}
+          {prompts.length > 0 || activePrompt ? (
+            promptsList
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              すべての問いに答えました。
+            </ThemedText>
+          )}
+        </>
+      ) : null}
+      {tab === 'links' ? (
+        <>
+          {suggestions.length > 0 ? (
+            <Section title="もしかして関連？">{suggestionsList}</Section>
+          ) : null}
+          <Section title={links.length > 0 ? `つながっているカード（${links.length}）` : 'つながっているカード'}>
+            {linksList}
+          </Section>
+        </>
+      ) : null}
+      {tab === 'review' ? reviewPanel : null}
+    </>
+  );
+
   return (
     <StackScreen>
       <Stack.Screen
@@ -188,200 +416,7 @@ export default function CardDetailScreen() {
         }}
       />
 
-      {/* カード本体: 種類・ページ・日付を1行にまとめ、本文を大きく */}
-      <Panel style={styles.cardPanel}>
-        <View style={styles.meta}>
-          <CardTypeBadge type={card.type} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {[card.page != null ? `p.${card.page}` : null, formatDate(card.created_at)]
-              .filter(Boolean)
-              .join(' ・ ')}
-          </ThemedText>
-        </View>
-        {card.prompt ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            Q. {card.prompt}
-          </ThemedText>
-        ) : null}
-        {editing ? (
-          <>
-            <Field value={draft} onChangeText={setDraft} multiline autoFocus />
-            <View style={styles.row}>
-              <Button small label="保存" onPress={saveEdit} disabled={!draft.trim()} />
-              <Button small variant="secondary" label="キャンセル" onPress={() => setEditing(false)} />
-            </View>
-          </>
-        ) : (
-          <Pressable onPress={startEdit} accessibilityRole="button" accessibilityHint="タップして本文を編集">
-            <ThemedText style={[styles.body, card.type === 'quote' && styles.quote]}>
-              {card.type === 'quote' ? `「${card.body}」` : card.body}
-            </ThemedText>
-          </Pressable>
-        )}
-      </Panel>
-
-      {/* テーマ */}
-      {editingThemes ? (
-        <Panel>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            テーマ
-          </ThemedText>
-          <ThemePicker selected={themeDraft} known={knownThemes} onChange={setThemeDraft} />
-          <View style={styles.row}>
-            <Button small label="保存" onPress={saveThemes} />
-            <Button small variant="secondary" label="キャンセル" onPress={() => setEditingThemes(false)} />
-          </View>
-        </Panel>
-      ) : (
-        <View style={styles.tagRow}>
-          <View style={styles.flex}>
-            <ThemeChips themes={cardThemes} />
-          </View>
-          <Pressable onPress={startThemeEdit} hitSlop={8} accessibilityRole="button">
-            <ThemedText type="linkPrimary">{cardThemes.length > 0 ? 'テーマを編集' : '＋ テーマに入れる'}</ThemedText>
-          </Pressable>
-        </View>
-      )}
-
-      {/* 復習: スイッチ1つで切り替え */}
-      <Panel style={styles.reviewRow}>
-        <View style={styles.flex}>
-          <ThemedText type="smallBold">復習に出す</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            忘れかけたころに「復習」タブで出題されます
-          </ThemedText>
-        </View>
-        <Switch
-          value={card.starred === 1}
-          onValueChange={setStarred}
-          trackColor={{ true: ACCENT }}
-          accessibilityLabel="復習に出す"
-        />
-      </Panel>
-
-      {card.type === 'action' ? (
-        <Panel>
-          <ThemedText type="smallBold">いつ試す？</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {card.practice_at != null
-              ? `${practiceLabelFromNow(card.practice_at)}に、試してみたか尋ねます`
-              : '日を決めると、その日に「試してみた？」と尋ねます'}
-          </ThemedText>
-          <View style={styles.row}>
-            {PRACTICE_OPTIONS.map((o) => (
-              <Chip key={o.value} label={o.label} selected={false} onPress={() => choosePractice(o.value)} />
-            ))}
-          </View>
-          {card.practice_at != null ? (
-            <Button
-              small
-              variant="secondary"
-              label="取り消す"
-              style={styles.alignStart}
-              onPress={() => choosePractice(null)}
-            />
-          ) : null}
-        </Panel>
-      ) : null}
-
-      {prompts.length > 0 ? (
-        <Section title="考えを深める">
-          <ThemedText type="small" themeColor="textSecondary">
-            問いに答えると、このカードにつながる新しいカードになります。
-          </ThemedText>
-          {prompts.map((p) =>
-            activePrompt?.text === p.text ? (
-              <Panel key={p.text}>
-                <ThemedText type="smallBold">{p.text}</ThemedText>
-                <Field value={answer} onChangeText={setAnswer} multiline autoFocus placeholder="答えを書く" />
-                <View style={styles.row}>
-                  <Button small label="保存" onPress={saveAnswer} disabled={!answer.trim()} />
-                  <Button
-                    small
-                    variant="secondary"
-                    label="やめる"
-                    onPress={() => {
-                      setActivePrompt(null);
-                      setAnswer('');
-                    }}
-                  />
-                </View>
-              </Panel>
-            ) : (
-              <Panel key={p.text} style={styles.promptRow}>
-                <Pressable
-                  style={styles.promptText}
-                  onPress={() => {
-                    setActivePrompt(p);
-                    setAnswer('');
-                  }}
-                  accessibilityRole="button"
-                  accessibilityHint="タップして答える">
-                  <ThemedText style={styles.flex}>{p.text}</ThemedText>
-                  <ThemedText themeColor="textSecondary">›</ThemedText>
-                </Pressable>
-                <Pressable
-                  hitSlop={6}
-                  onPress={() => setSkipped((s) => new Set(s).add(p.text))}
-                  accessibilityRole="button"
-                  accessibilityLabel={`「${p.text}」をスキップ`}
-                  style={styles.skip}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    ✕
-                  </ThemedText>
-                </Pressable>
-              </Panel>
-            ),
-          )}
-        </Section>
-      ) : null}
-
-      {suggestions.length > 0 ? (
-        <Section title="もしかして関連？">
-          <ThemedText type="small" themeColor="textSecondary">
-            同じテーマに入っている、別の本のカードです。
-          </ThemedText>
-          {suggestions.map((s) => (
-            <View key={s.id} style={styles.suggestion}>
-              <CardItem card={s} showBook />
-              <Button
-                small
-                variant="secondary"
-                label="このカードとつなげる"
-                style={styles.alignStart}
-                onPress={() => connect(s.id)}
-              />
-            </View>
-          ))}
-        </Section>
-      ) : null}
-
-      <Section title={links.length > 0 ? `つながっているカード（${links.length}）` : 'つながっているカード'}>
-        {links.map((l) => (
-          <View key={`${l.direction}-${l.id}`} style={styles.suggestion}>
-            <CardItem
-              card={l}
-              label={l.direction === 'from' ? (l.label ?? '関連') : `${l.label ?? '関連'}の元`}
-            />
-            <Pressable
-              onPress={() => confirmUnlink(l.id)}
-              hitSlop={8}
-              accessibilityRole="button"
-              style={styles.alignStart}>
-              <ThemedText type="small" themeColor="textSecondary">
-                つながりを外す
-              </ThemedText>
-            </Pressable>
-          </View>
-        ))}
-        <Button
-          small
-          variant="secondary"
-          label="カードをつなげる"
-          style={styles.alignStart}
-          onPress={() => router.push({ pathname: '/card/link', params: { id: String(cardId) } })}
-        />
-      </Section>
+      {body}
     </StackScreen>
   );
 }
