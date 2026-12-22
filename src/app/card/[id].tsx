@@ -8,6 +8,7 @@ import { ThemeChips } from '@/components/theme-chips';
 import { ThemePicker } from '@/components/theme-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Chip, Field, Panel, Section, StackScreen } from '@/components/ui';
+import { PRACTICE_REMINDER_ENABLED } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import {
   createCard,
@@ -257,7 +258,7 @@ export default function CardDetailScreen() {
   );
 
   const practicePanel =
-    card.type === 'action' ? (
+    PRACTICE_REMINDER_ENABLED && card.type === 'action' ? (
       <Panel>
         <ThemedText type="smallBold">いつ試す？</ThemedText>
         {card.practice_at != null ? (

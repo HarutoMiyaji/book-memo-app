@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { PRACTICE_REMINDER_ENABLED } from '@/constants/features';
 import { listUpcomingPracticeTimes } from '@/db/queries';
 
 /** 実践カードの通知に付ける識別子の頭（毎日の復習通知と見分けるため） */
@@ -21,14 +22,15 @@ export async function ensureNotificationPermission() {
  */
 export async function syncPracticeNotifications(db: SQLiteDatabase) {
   try {
-    if (!(await Notifications.getPermissionsAsync()).granted) return;
-
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const n of scheduled) {
       if (n.identifier.startsWith(PRACTICE_NOTIFICATION_PREFIX)) {
         await Notifications.cancelScheduledNotificationAsync(n.identifier);
       }
     }
+    // 機能を止めているあいだは、すでに入れてあった通知を消すだけにする
+    if (!PRACTICE_REMINDER_ENABLED) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
 
     for (const { id, practice_at } of await listUpcomingPracticeTimes(db)) {
       await Notifications.scheduleNotificationAsync({

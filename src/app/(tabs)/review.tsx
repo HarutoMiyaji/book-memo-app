@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CardTypeBadge } from '@/components/card-item';
 import { ThemedText } from '@/components/themed-text';
+import { PRACTICE_REMINDER_ENABLED } from '@/constants/features';
 import { Button, EmptyState, Panel, Section, TabScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
@@ -23,7 +24,7 @@ export default function ReviewScreen() {
   const { data, reload, db } = useDbQuery(async (db) => ({
     due: await listDueReviews(db),
     stats: await getReviewStats(db),
-    practices: await listDuePractices(db),
+    practices: PRACTICE_REMINDER_ENABLED ? await listDuePractices(db) : [],
   }));
   const [flipped, setFlipped] = useState(false);
   const [intervals, setIntervals] = useState<Record<number, string>>({});
