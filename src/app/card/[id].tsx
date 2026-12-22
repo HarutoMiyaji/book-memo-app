@@ -7,13 +7,12 @@ import { TabsBar } from '@/components/tabs-bar';
 import { ThemeChips } from '@/components/theme-chips';
 import { ThemePicker } from '@/components/theme-picker';
 import { ThemedText } from '@/components/themed-text';
-import { ACCENT, Button, Chip, Field, Panel, Section, StackScreen } from '@/components/ui';
+import { ACCENT, Button, Chip, Field, Panel, StackScreen } from '@/components/ui';
 import { PRACTICE_REMINDER_ENABLED } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import {
   createCard,
   getCard,
-  linkCards,
   listAnsweredPrompts,
   listLinkedCards,
   listRelatedCandidates,
@@ -53,7 +52,7 @@ export default function CardDetailScreen() {
   const [editingThemes, setEditingThemes] = useState(false);
   const [themeDraft, setThemeDraft] = useState<string[]>([]);
   const [tab, setTab] = useState<'deepen' | 'links' | 'review'>('deepen');
-
+  const [editingLinks, setEditingLinks] = useState(false);
   if (!data) return null;
   const { card, links, answered, cardThemes, related, knownThemes } = data;
   if (!card) {
@@ -68,12 +67,7 @@ export default function CardDetailScreen() {
   const prompts = PROMPTS[card.type].filter((p) => !answered.has(p.text) && !skipped.has(p.text));
 
   // 別の本のカードで、同じテーマに入っているもの（すでにつながっているものは除く）
-  const suggestions = rankRelated(related, new Set(links.map((l) => l.id)));
-
-  const connect = async (toId: number) => {
-    await linkCards(db, cardId, toId, '関連');
-    await reload();
-  };
+  const suggestions = rankRelated(related, new Set(links.map((l) => l.id)), 50);
 
   // 実践カード: 「試す日」を決めると、その日に「試してみた？」と尋ねる
   const choosePractice = async (option: PracticeOption | null) => {
@@ -90,6 +84,7 @@ export default function CardDetailScreen() {
         text: '外す',
         onPress: async () => {
           await unlinkCards(db, cardId, otherId);
+          if (links.length <= 1) setEditingLinks(false);
           await reload();
         },
       },
@@ -331,43 +326,45 @@ export default function CardDetailScreen() {
     </>
   );
 
-  const suggestionsList = (
-    <>
-      <ThemedText type="small" themeColor="textSecondary">
-        同じテーマに入っている、別の本のカードです。
-      </ThemedText>
-      {suggestions.map((s) => (
-        <View key={s.id} style={styles.suggestion}>
-          <CardItem card={s} showBook />
-          <Button small variant="secondary" label="このカードとつなげる" style={styles.alignStart} onPress={() => connect(s.id)} />
-        </View>
-      ))}
-    </>
+  // 「もしかして関連？」と「カードをつなげる」への入口（「つながり」タブの先頭に並べる）
+  const linkActions = (
+    <View style={styles.row}>
+      <Button
+        small
+        variant="secondary"
+        style={styles.flex}
+        label={suggestions.length > 0 ? `もしかして関連？ ${suggestions.length}` : 'もしかして関連？'}
+        onPress={() => router.push({ pathname: '/card/related', params: { id: String(cardId) } })}
+      />
+      <Button
+        small
+        variant="secondary"
+        style={styles.flex}
+        label="カードをつなげる"
+        onPress={() => router.push({ pathname: '/card/link', params: { id: String(cardId) } })}
+      />
+    </View>
   );
 
-  const connectButton = (
-    <Button
-      small
-      variant="secondary"
-      label="カードをつなげる"
-      style={styles.alignStart}
-      onPress={() => router.push({ pathname: '/card/link', params: { id: String(cardId) } })}
-    />
-  );
-
+  // つながっているカードの一覧。「編集」を押しているあいだだけ、各カードに「外す」を出す
   const linksList = (
     <>
+      <View style={styles.linksHeader}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.flex}>
+          つながっているカード（{links.length}）
+        </ThemedText>
+        <Pressable onPress={() => setEditingLinks((v) => !v)} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="linkPrimary">{editingLinks ? '完了' : '編集'}</ThemedText>
+        </Pressable>
+      </View>
       {links.map((l) => (
         <View key={`${l.direction}-${l.id}`} style={styles.suggestion}>
           <CardItem card={l} label={l.direction === 'from' ? (l.label ?? '関連') : `${l.label ?? '関連'}の元`} />
-          <Pressable onPress={() => confirmUnlink(l.id)} hitSlop={8} accessibilityRole="button" style={styles.alignStart}>
-            <ThemedText type="small" themeColor="textSecondary">
-              つながりを外す
-            </ThemedText>
-          </Pressable>
+          {editingLinks ? (
+            <Button small variant="danger" label="つながりを外す" style={styles.alignStart} onPress={() => confirmUnlink(l.id)} />
+          ) : null}
         </View>
       ))}
-      {connectButton}
     </>
   );
 
@@ -379,7 +376,7 @@ export default function CardDetailScreen() {
       <TabsBar
         tabs={[
           { key: 'deepen', label: '深める' },
-          { key: 'links', label: links.length + suggestions.length > 0 ? `つながり ${links.length}` : 'つながり' },
+          { key: 'links', label: links.length > 0 ? `つながり ${links.length}` : 'つながり' },
           { key: 'review', label: '復習' },
         ]}
         selected={tab}
@@ -399,12 +396,14 @@ export default function CardDetailScreen() {
       ) : null}
       {tab === 'links' ? (
         <>
-          {suggestions.length > 0 ? (
-            <Section title="もしかして関連？">{suggestionsList}</Section>
-          ) : null}
-          <Section title={links.length > 0 ? `つながっているカード（${links.length}）` : 'つながっているカード'}>
-            {linksList}
-          </Section>
+          {linkActions}
+          {links.length > 0 ? (
+            linksList
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              まだつながっているカードはありません。
+            </ThemedText>
+          )}
         </>
       ) : null}
       {tab === 'review' ? reviewPanel : null}
@@ -430,6 +429,7 @@ export default function CardDetailScreen() {
       />
 
       {body}
+
     </StackScreen>
   );
 }
@@ -455,6 +455,7 @@ const styles = StyleSheet.create({
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1, gap: 2 },
   suggestion: { gap: Spacing.two },
+  linksHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   alignStart: { alignSelf: 'flex-start' },
   practiceSet: { color: ACCENT },
   promptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 0 },

@@ -276,24 +276,45 @@ export async function unlinkCards(db: SQLiteDatabase, aId: number, bId: number) 
   );
 }
 
-/** まだつながっていない他のカード。ことばがあれば本文・問い・本のタイトルで絞る */
-export function listCardsToLink(db: SQLiteDatabase, cardId: number, query: string) {
+export type LinkCandidateRow = CardRow & { linked: number; shared: number };
+
+/**
+ * つなげるカードの候補（自分以外のすべてのカード）。つながっているか・共通のテーマがいくつあるかを付ける。
+ * ことばがあれば本文・問い・本のタイトルで絞る。つながっているものは件数の上限に入れず、必ず含める。
+ */
+export function listLinkCandidates(db: SQLiteDatabase, cardId: number, query: string) {
   const q = query.trim();
   const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
   const where = q
     ? `AND (c.body LIKE ? ESCAPE '\\' OR c.prompt LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\')`
     : '';
-  return db.getAllAsync<CardRow>(
-    `${CARD_ROW_SELECT}
-     WHERE c.id <> ?
-       AND c.id NOT IN (SELECT to_card_id FROM card_links WHERE from_card_id = ?)
-       AND c.id NOT IN (SELECT from_card_id FROM card_links WHERE to_card_id = ?) ${where}
-     ORDER BY c.created_at DESC LIMIT 100`,
+  return db.getAllAsync<LinkCandidateRow>(
+    `
+    SELECT * FROM (
+      ${CARD_ROW_SELECT.replace(
+        'SELECT c.*',
+        `SELECT c.*,
+           (SELECT COUNT(*) FROM theme_cards a JOIN theme_cards b2 ON a.theme_id = b2.theme_id
+            WHERE a.card_id = c.id AND b2.card_id = ?) AS shared,
+           EXISTS (SELECT 1 FROM card_links l
+                   WHERE (l.from_card_id = ? AND l.to_card_id = c.id)
+                      OR (l.from_card_id = c.id AND l.to_card_id = ?)) AS linked`,
+      )}
+      WHERE c.id <> ? ${where}
+    ) ORDER BY linked DESC, shared DESC, created_at DESC LIMIT 200
+    `,
+    cardId,
     cardId,
     cardId,
     cardId,
     ...(q ? [like, like, like] : []),
   );
+}
+
+/** つながっていなければつなぎ、つながっていれば外す */
+export async function toggleLink(db: SQLiteDatabase, cardId: number, otherId: number, linked: boolean) {
+  if (linked) await unlinkCards(db, cardId, otherId);
+  else await linkCards(db, cardId, otherId, '関連');
 }
 
 /** すでに回答済みの問い（同じ問いを繰り返し出さないため） */
