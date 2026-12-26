@@ -1,3 +1,4 @@
+import { groupByChapter } from './chapters.ts';
 import { splitThemes } from './themes.ts';
 
 export type MarkdownBook = {
@@ -17,7 +18,11 @@ export type MarkdownCard = {
   created_at: number;
   /** カードが入っているテーマ名（改行区切り） */
   themes: string | null;
+  /** 章（章を使っていなければ省略してよい） */
+  chapter_id?: number | null;
 };
+
+export type MarkdownChapter = { id: number; title: string };
 
 const STATUS_LABELS: Record<string, string> = {
   reading: '読書中',
@@ -79,11 +84,13 @@ function cardLines(card: MarkdownCard) {
 /**
  * 1冊分を Markdown にする。先頭に YAML のプロパティ、そのあとカードの種類ごとの見出し。
  * 読了ふりかえり（問い付きのカード）は「ふりかえり」の見出しにまとめる。
+ * 章があれば、章の見出しの下に種類ごとの小見出しを置く。
  */
 export function bookToMarkdown(
   book: MarkdownBook,
   cards: MarkdownCard[],
   reflectionPrompts: readonly string[] = [],
+  chapters: MarkdownChapter[] = [],
 ) {
   const out: string[] = [];
 
@@ -111,14 +118,31 @@ export function bookToMarkdown(
     }
   }
 
-  for (const { type, label } of TYPE_SECTIONS) {
-    const group = sorted.filter((c) => c.type === type && !isReflection(c));
-    if (group.length === 0) continue;
-    out.push('', `## ${label}`);
-    for (const c of group) {
-      out.push('');
-      if (c.prompt) out.push(`**${c.prompt}**`, '');
-      out.push(cardLines(c));
+  const rest = sorted.filter((c) => !isReflection(c));
+  const pushTypes = (list: MarkdownCard[], heading: string) => {
+    for (const { type, label } of TYPE_SECTIONS) {
+      const group = list.filter((c) => c.type === type);
+      if (group.length === 0) continue;
+      out.push('', `${heading} ${label}`);
+      for (const c of group) {
+        out.push('');
+        if (c.prompt) out.push(`**${c.prompt}**`, '');
+        out.push(cardLines(c));
+      }
+    }
+  };
+
+  if (chapters.length === 0) {
+    pushTypes(rest, '##');
+  } else {
+    const groups = groupByChapter(
+      chapters,
+      rest.map((c) => ({ ...c, chapter_id: c.chapter_id ?? null })),
+    );
+    for (const { chapter, cards: inChapter } of groups) {
+      if (inChapter.length === 0) continue;
+      out.push('', `## ${chapter?.title ?? '章なし'}`);
+      pushTypes(inChapter, '###');
     }
   }
 

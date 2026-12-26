@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { CardItem, CardTypeBadge } from '@/components/card-item';
+import { ChapterSelect } from '@/components/chapter-select';
 import { TabsBar } from '@/components/tabs-bar';
 import { ThemeChips } from '@/components/theme-chips';
 import { ThemePicker } from '@/components/theme-picker';
@@ -10,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Chip, Field, Panel, StackScreen } from '@/components/ui';
 import { PRACTICE_REMINDER_ENABLED } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
+import { listChapters, setCardChapter } from '@/db/chapters';
 import {
   createCard,
   getCard,
@@ -20,7 +22,6 @@ import {
   starCard,
   unlinkCards,
   unstarCard,
-  updateCardBody,
 } from '@/db/queries';
 import { listCardThemes, listThemes, setCardThemes } from '@/db/themes';
 import { trashCard } from '@/db/trash';
@@ -37,6 +38,7 @@ export default function CardDetailScreen() {
     const card = await getCard(db, cardId);
     return {
       card,
+      chapters: card ? await listChapters(db, card.book_id) : [],
       links: await listLinkedCards(db, cardId),
       answered: await listAnsweredPrompts(db, cardId),
       cardThemes: await listCardThemes(db, cardId),
@@ -44,8 +46,6 @@ export default function CardDetailScreen() {
       knownThemes: (await listThemes(db)).slice(0, 12).map((t) => t.name),
     };
   });
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
   const [activePrompt, setActivePrompt] = useState<Prompt | null>(null);
   const [answer, setAnswer] = useState('');
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
@@ -54,7 +54,7 @@ export default function CardDetailScreen() {
   const [tab, setTab] = useState<'deepen' | 'links' | 'review'>('deepen');
   const [editingLinks, setEditingLinks] = useState(false);
   if (!data) return null;
-  const { card, links, answered, cardThemes, related, knownThemes } = data;
+  const { card, chapters, links, answered, cardThemes, related, knownThemes } = data;
   if (!card) {
     return (
       <StackScreen>
@@ -97,17 +97,7 @@ export default function CardDetailScreen() {
     await reload();
   };
 
-  const startEdit = () => {
-    setDraft(card.body);
-    setEditing(true);
-  };
-
-  const saveEdit = async () => {
-    if (!draft.trim()) return;
-    await updateCardBody(db, cardId, draft.trim());
-    setEditing(false);
-    await reload();
-  };
+  const openEdit = () => router.push({ pathname: '/card/edit', params: { id: String(cardId) } });
 
   const startThemeEdit = () => {
     setThemeDraft(cardThemes.map((t) => t.name));
@@ -139,6 +129,7 @@ export default function CardDetailScreen() {
       type: activePrompt.answerType,
       body: answer.trim(),
       page: card.page,
+      chapterId: card.chapter_id,
       prompt: activePrompt.text,
       linkFrom: { cardId, label: activePrompt.label },
     });
@@ -167,14 +158,14 @@ export default function CardDetailScreen() {
       ActionSheetIOS.showActionSheetWithOptions(
         { options: ['編集', 'このカードを削除', 'キャンセル'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
         (index) => {
-          if (index === 0) startEdit();
+          if (index === 0) openEdit();
           if (index === 1) confirmDelete();
         },
       );
     } else {
       Alert.alert('カード', undefined, [
         { text: 'キャンセル', style: 'cancel' },
-        { text: '編集', onPress: startEdit },
+        { text: '編集', onPress: openEdit },
         { text: '削除', style: 'destructive', onPress: confirmDelete },
       ]);
     }
@@ -189,27 +180,31 @@ export default function CardDetailScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {[card.page != null ? `p.${card.page}` : null, formatDate(card.created_at)].filter(Boolean).join(' ・ ')}
         </ThemedText>
+        <View style={styles.flex} />
+        <Pressable onPress={openEdit} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="linkPrimary">編集</ThemedText>
+        </Pressable>
       </View>
+      {chapters.length > 0 ? (
+        <ChapterSelect
+          chapters={chapters}
+          value={card.chapter_id}
+          onChange={async (chapterId) => {
+            await setCardChapter(db, cardId, chapterId);
+            await reload();
+          }}
+        />
+      ) : null}
       {card.prompt ? (
         <ThemedText type="small" themeColor="textSecondary">
           Q. {card.prompt}
         </ThemedText>
       ) : null}
-      {editing ? (
-        <>
-          <Field value={draft} onChangeText={setDraft} multiline autoFocus />
-          <View style={styles.row}>
-            <Button small label="保存" onPress={saveEdit} disabled={!draft.trim()} />
-            <Button small variant="secondary" label="キャンセル" onPress={() => setEditing(false)} />
-          </View>
-        </>
-      ) : (
-        <Pressable onPress={startEdit} accessibilityRole="button" accessibilityHint="タップして本文を編集">
-          <ThemedText style={[styles.body, card.type === 'quote' && styles.quote]}>
-            {card.type === 'quote' ? `「${card.body}」` : card.body}
-          </ThemedText>
-        </Pressable>
-      )}
+      <Pressable onPress={openEdit} accessibilityRole="button" accessibilityHint="タップしてカードを編集">
+        <ThemedText style={[styles.body, card.type === 'quote' && styles.quote]}>
+          {card.type === 'quote' ? `「${card.body}」` : card.body}
+        </ThemedText>
+      </Pressable>
     </Panel>
   );
 

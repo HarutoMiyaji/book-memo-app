@@ -53,6 +53,19 @@ test('読了ふりかえりは別の見出しにまとめる', () => {
   assert.ok(!md.includes('## 気づき'));
 });
 
+test('章があれば章の見出しの下にまとめ、カードのない章は出さない', () => {
+  const chapters = [
+    { id: 1, title: '第1章' },
+    { id: 2, title: '第2章' },
+    { id: 3, title: '第3章' },
+  ];
+  const md = bookToMarkdown(book, [card({ body: '後', chapter_id: 2 }), card({ body: '外' })], [], chapters);
+  assert.ok(md.indexOf('## 第2章') < md.indexOf('## 章なし'));
+  assert.ok(md.includes('## 第2章\n\n### 気づき\n\n- 後'));
+  assert.ok(!md.includes('## 第1章'));
+  assert.ok(!md.includes('## 第3章'));
+});
+
 test('古いカードから順に並べる', () => {
   const md = bookToMarkdown(book, [card({ body: '新', created_at: 2 }), card({ body: '旧', created_at: 1 })]);
   assert.ok(md.indexOf('旧') < md.indexOf('新'));

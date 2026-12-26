@@ -4,16 +4,19 @@ import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Vie
 
 import { BookCover } from '@/components/book-cover';
 import { CardItem } from '@/components/card-item';
+import { ChapterList } from '@/components/chapter-list';
 import { OptionSheet } from '@/components/option-sheet';
+import { TabsBar } from '@/components/tabs-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ACCENT, Button, Chip, EmptyState, Panel, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { listChapters } from '@/db/chapters';
 import { exportBookMarkdown } from '@/db/markdown-export';
 import { getBook, listCardsForBook, updateBookStatus } from '@/db/queries';
-import { BOOK_STATUSES, bookStatusLabel, CARD_TYPES, type Book, type BookStatus, type CardType } from '@/db/types';
+import { BOOK_STATUSES, bookStatusLabel, CARD_TYPES, type Book, type BookStatus, type CardType, type Chapter } from '@/db/types';
 import { trashBook } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { REFLECTION_LABEL, REFLECTION_PROMPTS } from '@/lib/prompts';
+import { CHAPTER_PROMPT, REFLECTION_LABEL, REFLECTION_PROMPTS } from '@/lib/prompts';
 
 export default function BookDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,12 +24,14 @@ export default function BookDetailScreen() {
   const { data, reload, db } = useDbQuery(async (db) => ({
     book: await getBook(db, bookId),
     cards: await listCardsForBook(db, bookId),
+    chapters: await listChapters(db, bookId),
   }));
   const [filter, setFilter] = useState<CardType | 'all'>('all');
   const [choosingStatus, setChoosingStatus] = useState(false);
+  const [tab, setTab] = useState<'cards' | 'chapters'>('cards');
 
   if (!data) return null;
-  const { book, cards } = data;
+  const { book, cards, chapters } = data;
   if (!book) {
     return (
       <StackScreen>
@@ -74,6 +79,14 @@ export default function BookDetailScreen() {
       Alert.alert('書き出せませんでした', e instanceof Error ? e.message : undefined);
     }
   };
+
+  const openChapters = () => router.push({ pathname: '/book/chapters', params: { bookId: String(bookId) } });
+
+  const summarize = (chapter: Chapter) =>
+    router.push({
+      pathname: '/card/new',
+      params: { bookId: String(bookId), chapterId: String(chapter.id), prompt: CHAPTER_PROMPT },
+    });
 
   const openEdit = () => router.push({ pathname: '/book/edit', params: { id: String(bookId) } });
 
@@ -184,31 +197,46 @@ export default function BookDetailScreen() {
         </Panel>
       ) : null}
 
-      {/* 種類の絞り込みは横スクロール（画面からはみ出さない） */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
-        contentContainerStyle={styles.filters}>
-        <Chip label={`すべて ${cards.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
-        {CARD_TYPES.map((t) => (
-          <Chip
-            key={t.value}
-            label={`${t.label} ${cards.filter((c) => c.type === t.value).length}`}
-            color={t.color}
-            selected={filter === t.value}
-            onPress={() => setFilter(t.value)}
-          />
-        ))}
-      </ScrollView>
+      <TabsBar
+        tabs={[
+          { key: 'cards', label: 'カード' },
+          { key: 'chapters', label: chapters.length > 0 ? `章 ${chapters.length}` : '章' },
+        ]}
+        selected={tab}
+        onSelect={setTab}
+      />
 
-      {visible.length === 0 ? (
-        <EmptyState
-          title="カードがありません"
-          description="下の「記録」から、引用・気づき・疑問・実践を数秒で残せます。"
-        />
+      {tab === 'chapters' ? (
+        <ChapterList chapters={chapters} cards={cards} onSummarize={summarize} onEdit={openChapters} />
       ) : (
-        visible.map((card) => <CardItem key={card.id} card={card} />)
+        <>
+          {/* 種類の絞り込みは横スクロール（画面からはみ出さない） */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filters}>
+            <Chip label={`すべて ${cards.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+            {CARD_TYPES.map((t) => (
+              <Chip
+                key={t.value}
+                label={`${t.label} ${cards.filter((c) => c.type === t.value).length}`}
+                color={t.color}
+                selected={filter === t.value}
+                onPress={() => setFilter(t.value)}
+              />
+            ))}
+          </ScrollView>
+
+          {visible.length === 0 ? (
+            <EmptyState
+              title="カードがありません"
+              description="下の「記録」から、引用・気づき・疑問・実践を数秒で残せます。"
+            />
+          ) : (
+            visible.map((card) => <CardItem key={card.id} card={card} />)
+          )}
+        </>
       )}
     </StackScreen>
   );

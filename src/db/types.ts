@@ -55,6 +55,15 @@ export type Card = {
   updated_at: number;
   /** 実践カードを試したか尋ねる日時（UNIX ミリ秒）。決めていなければ null */
   practice_at: number | null;
+  /** 章（決めていなければ null） */
+  chapter_id: number | null;
+};
+
+export type Chapter = {
+  id: number;
+  book_id: number;
+  title: string;
+  position: number;
 };
 
 /** 一覧表示用: 本のタイトルと復習対象かどうかを含む */
@@ -63,6 +72,8 @@ export type CardRow = Card & {
   starred: number;
   /** そのカードが入っているテーマ名（改行区切り。なければ null） */
   themes: string | null;
+  /** 章の名前（章がなければ null） */
+  chapter_title: string | null;
 };
 
 export type LinkedCard = CardRow & { label: string | null; direction: 'from' | 'to' };

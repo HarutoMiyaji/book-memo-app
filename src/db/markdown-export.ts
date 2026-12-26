@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { listChapters } from '@/db/chapters';
 import { getBook, listCardsForBook } from '@/db/queries';
 import { bookToMarkdown, safeFileName } from '@/domain/markdown';
 import { REFLECTION_PROMPTS } from '@/lib/prompts';
@@ -14,7 +15,8 @@ export async function exportBookMarkdown(db: SQLiteDatabase, bookId: number) {
 
   const file = new File(Paths.cache, `${safeFileName(book.title)}.md`);
   file.create({ overwrite: true });
-  await file.write(bookToMarkdown(book, cards, REFLECTION_PROMPTS));
+  const chapters = await listChapters(db, bookId);
+  await file.write(bookToMarkdown(book, cards, REFLECTION_PROMPTS, chapters));
 
   await Sharing.shareAsync(file.uri, {
     mimeType: 'text/markdown',

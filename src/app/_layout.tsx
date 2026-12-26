@@ -20,6 +20,7 @@ applyThemePreference(getThemePreference());
 configureNotificationHandler();
 
 const modalCancel = () => <HeaderCancel />;
+const modalClose = () => <HeaderCancel label="閉じる" />;
 
 async function initDatabase(db: SQLiteDatabase) {
   await migrateDatabase(db);
@@ -46,9 +47,11 @@ export default function RootLayout() {
           <Stack.Screen name="book/new" options={{ title: '本を登録', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="book/edit" options={{ title: '本の情報を編集', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="book/[id]" options={{ title: '' }} />
+          <Stack.Screen name="book/chapters" options={{ title: '目次', presentation: 'modal', headerLeft: modalClose }} />
           <Stack.Screen name="book/reflect" options={{ title: '読了ふりかえり', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="card/new" options={{ title: '記録', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="card/[id]" options={{ title: 'カード' }} />
+          <Stack.Screen name="card/edit" options={{ title: 'カードを編集', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="card/link" options={{ title: 'カードをつなげる' }} />
           <Stack.Screen name="card/related" options={{ title: 'もしかして関連？' }} />
           <Stack.Screen name="search" options={{ title: '検索' }} />

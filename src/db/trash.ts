@@ -14,6 +14,8 @@ type Snapshot = {
   card_links: Row[];
   review_items: Row[];
   review_logs: Row[];
+  /** 本を消したときの目次（古いバージョンで消したものには無い） */
+  chapters?: Row[];
   /** 古いバージョンで消したものにだけある。タグはテーマに一本化したので、同じ名前のテーマに入れ直す */
   card_tags?: { card_id: number; name: string }[];
   /** テーマ関連（古いバージョンで消したものには無い） */
@@ -63,7 +65,8 @@ export async function trashBook(db: SQLiteDatabase, bookId: number) {
     if (books.length === 0) return;
     const cards = await db.getAllAsync<Row>('SELECT * FROM cards WHERE book_id = ?', bookId);
     const rest = await snapshotCards(db, cards.map((c) => Number(c.id)));
-    await saveToTrash(db, 'book', String(books[0].title), { books, cards, ...rest });
+    const chapters = await db.getAllAsync<Row>('SELECT * FROM chapters WHERE book_id = ?', bookId);
+    await saveToTrash(db, 'book', String(books[0].title), { books, chapters, cards, ...rest });
     await db.runAsync('DELETE FROM books WHERE id = ?', bookId);
   });
 }
@@ -148,7 +151,13 @@ export async function restoreFromTrash(db: SQLiteDatabase, trashId: number) {
 
   await db.withTransactionAsync(async () => {
     await insertRows(db, 'books', s.books);
-    await insertRows(db, 'cards', s.cards);
+    await insertRows(db, 'chapters', s.chapters ?? []);
+    // カードを消したあとに章が削除されていたら、「章なし」にして戻す
+    for (const card of s.cards) {
+      const chapter =
+        card.chapter_id == null ? null : await db.getFirstAsync('SELECT id FROM chapters WHERE id = ?', card.chapter_id);
+      await insertRows(db, 'cards', [chapter ? card : { ...card, chapter_id: null }]);
+    }
     await insertRows(db, 'themes', s.themes ?? []);
     // つながりは、両端のカードがそろっているものだけ戻す
     await insertRows(db, 'card_links', s.card_links, {

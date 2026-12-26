@@ -16,7 +16,8 @@ export const CARD_ROW_SELECT = `
   SELECT c.*, b.title AS book_title,
     CASE WHEN r.card_id IS NULL THEN 0 ELSE 1 END AS starred,
     (SELECT GROUP_CONCAT(th.name, char(10)) FROM theme_cards tc JOIN themes th ON th.id = tc.theme_id
-      WHERE tc.card_id = c.id) AS themes
+      WHERE tc.card_id = c.id) AS themes,
+    (SELECT ch.title FROM chapters ch WHERE ch.id = c.chapter_id) AS chapter_title
   FROM cards c
   JOIN books b ON b.id = c.book_id
   LEFT JOIN review_items r ON r.card_id = c.id
@@ -151,6 +152,7 @@ export async function createCard(
     body: string;
     page: number | null;
     prompt?: string | null;
+    chapterId?: number | null;
     /** 問いかけへの回答なら、元のカードとリンクする */
     linkFrom?: { cardId: number; label: string };
   },
@@ -159,13 +161,14 @@ export async function createCard(
   let id = 0;
   await db.withTransactionAsync(async () => {
     const result = await db.runAsync(
-      `INSERT INTO cards (book_id, type, body, page, prompt, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO cards (book_id, type, body, page, prompt, chapter_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       input.bookId,
       input.type,
       input.body,
       input.page,
       input.prompt ?? null,
+      input.chapterId ?? null,
       now,
       now,
     );
@@ -183,8 +186,33 @@ export async function createCard(
   return id;
 }
 
-export async function updateCardBody(db: SQLiteDatabase, id: number, body: string) {
-  await db.runAsync('UPDATE cards SET body = ?, updated_at = ? WHERE id = ?', body, Date.now(), id);
+/**
+ * カードの内容を直す。復習の問いが自動で作ったままなら、新しい内容に合わせて作り直す
+ * （自分で書き換えた問いは残す）。
+ */
+export async function updateCard(
+  db: SQLiteDatabase,
+  before: CardRow,
+  input: { type: CardType; body: string; page: number | null; chapterId: number | null },
+) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE cards SET type = ?, body = ?, page = ?, chapter_id = ?, updated_at = ? WHERE id = ?',
+      input.type,
+      input.body,
+      input.page,
+      input.chapterId,
+      Date.now(),
+      before.id,
+    );
+    await db.runAsync(
+      'UPDATE review_items SET front = ? WHERE card_id = ? AND front = ?',
+      draftReviewFront({ ...before, ...input }, before.book_title),
+      before.id,
+      draftReviewFront(before, before.book_title),
+    );
+    await touchBook(db, before.book_id);
+  });
 }
 
 export function listLinkedCards(db: SQLiteDatabase, cardId: number) {
@@ -397,7 +425,7 @@ export type ReviewRow = CardRow & { front: string; fsrs: string; due_at: number 
 export function listDueReviews(db: SQLiteDatabase, limit = 20) {
   return db.getAllAsync<ReviewRow>(
     `
-    SELECT c.*, b.title AS book_title, 1 AS starred, NULL AS themes, r.front, r.fsrs, r.due_at
+    SELECT c.*, b.title AS book_title, 1 AS starred, NULL AS themes, NULL AS chapter_title, r.front, r.fsrs, r.due_at
     FROM review_items r
     JOIN cards c ON c.id = r.card_id
     JOIN books b ON b.id = c.book_id

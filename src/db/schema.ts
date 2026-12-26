@@ -165,6 +165,18 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE cards ADD COLUMN practice_at INTEGER;
   `,
+  // v9: 目次（章）。章を消しても、その章のカードは残して「章なし」にする
+  `
+  CREATE TABLE chapters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL
+  );
+  CREATE INDEX chapters_book_id ON chapters(book_id);
+  ALTER TABLE cards ADD COLUMN chapter_id INTEGER REFERENCES chapters(id) ON DELETE SET NULL;
+  CREATE INDEX cards_chapter_id ON cards(chapter_id);
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase) {

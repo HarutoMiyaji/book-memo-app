@@ -40,3 +40,6 @@ export const REFLECTION_PROMPTS = [
 ] as const;
 
 export const REFLECTION_LABEL = 'まとめ';
+
+/** 章を読み終えたときの問い */
+export const CHAPTER_PROMPT = 'この章を一言で言うと？';
