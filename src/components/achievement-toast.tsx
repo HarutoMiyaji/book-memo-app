@@ -13,6 +13,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { getAchievementSource } from '@/db/achievements';
 import { buildAchievements, newlyUnlocked, unlockedKeys } from '@/domain/achievements';
+import { useReviewPrompt } from '@/hooks/use-review-prompt';
 
 const SEEN_KEY = 'achievements-seen';
 const WATCHED_TABLES = new Set(['books', 'cards', 'card_links', 'review_logs', 'themes']);
@@ -37,6 +38,7 @@ function readSeen(): Set<string> | null {
 export function AchievementToast() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
+  const countGoodMoment = useReviewPrompt();
   const [toast, setToast] = useState<Toast | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -44,7 +46,7 @@ export function AchievementToast() {
     let checkTimer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
 
-    const check = async () => {
+    const check = async (initial = false) => {
       let categories;
       try {
         categories = buildAchievements(await getAchievementSource(db));
@@ -63,6 +65,8 @@ export function AchievementToast() {
       if (fresh.length === 0) return;
       // 一度知らせたものは、記録を消して達成しなくなっても覚えておく（何度も知らせない）
       Storage.setItemSync(SEEN_KEY, JSON.stringify([...new Set([...seen, ...keys])]));
+      // 起動直後に見つかった分は、レビュー依頼のきっかけにしない
+      if (!initial) countGoodMoment();
       const last = fresh[fresh.length - 1];
       setToast({
         title: fresh.length > 1 ? `「${last.tier.title}」ほか${fresh.length - 1}つ` : `「${last.tier.title}」`,
@@ -74,7 +78,7 @@ export function AchievementToast() {
       hideTimer.current = setTimeout(() => setToast(null), SHOW_MS);
     };
 
-    void check();
+    void check(true);
     const subscription = addDatabaseChangeListener((event) => {
       if (!WATCHED_TABLES.has(event.tableName)) return;
       // まとめて書き込まれるので、落ち着いてから一度だけ数える
@@ -87,7 +91,7 @@ export function AchievementToast() {
       if (checkTimer) clearTimeout(checkTimer);
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
-  }, [db]);
+  }, [db, countGoodMoment]);
 
   if (!toast) return null;
 

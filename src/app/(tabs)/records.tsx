@@ -52,6 +52,14 @@ export default function RecordsScreen() {
             </Panel>
           </Pressable>
         </Link>
+        <Link href="/share" asChild>
+          <Pressable accessibilityRole="link" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+            <Panel style={styles.achievementRow}>
+              <ThemedText style={styles.flex}>読書の記録を画像でシェア</ThemedText>
+              <ThemedText themeColor="textSecondary">›</ThemedText>
+            </Panel>
+          </Pressable>
+        </Link>
         {stats ? <MonthlyChart series={stats.monthly} /> : null}
       </Section>
 

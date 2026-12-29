@@ -1,10 +1,11 @@
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Panel, StackScreen } from '@/components/ui';
+import { Button, Panel, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getAchievementSource } from '@/db/achievements';
 import { useDbQuery } from '@/hooks/use-db-query';
@@ -26,7 +27,8 @@ export default function AchievementsScreen() {
   const { unlocked, total } = countUnlocked(data);
 
   return (
-    <StackScreen>
+    <StackScreen
+      footer={<Button label="実績を画像でシェア" onPress={() => router.push({ pathname: '/share', params: { v: 'c' } })} />}>
       <View style={styles.summary}>
         <ThemedText style={styles.summaryValue}>
           {unlocked}

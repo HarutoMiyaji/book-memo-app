@@ -60,6 +60,7 @@ export default function RootLayout() {
           <Stack.Screen name="theme/add" options={{ title: 'カードを追加' }} />
           <Stack.Screen name="theme/[id]" options={{ title: '' }} />
           <Stack.Screen name="achievements" options={{ title: '実績' }} />
+          <Stack.Screen name="share" options={{ title: 'シェア' }} />
           <Stack.Screen name="goal" options={{ title: '読書目標', presentation: 'modal', headerLeft: modalCancel }} />
           <Stack.Screen name="trash" options={{ title: '最近削除した項目' }} />
         </Stack>
