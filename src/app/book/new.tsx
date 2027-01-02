@@ -12,6 +12,8 @@ import { createBook, findSameBook, setBookCover } from '@/db/queries';
 import { BOOK_STATUSES, bookStatusLabel, type BookStatus } from '@/db/types';
 import { deleteCoverFile, downloadCover } from '@/lib/cover-image';
 import type { BookInfo } from '@/lib/isbn';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 
 type CoverState = { state: 'loading' } | { state: 'found'; file: string } | { state: 'none' };
 
@@ -29,6 +31,9 @@ export default function NewBookScreen() {
   const coverTask = useRef<Promise<string | null> | null>(null);
   const pendingFile = useRef<string | null>(null);
   useEffect(() => () => deleteCoverFile(pendingFile.current), []);
+
+  const allowLeave = useDiscardGuard(title.trim() !== '' || author.trim() !== '');
+  const once = useSingleFlight();
 
   // 読み取った時点で表紙も探し、見つかったかどうかをその場で見せる
   const onFound = (info: BookInfo) => {
@@ -69,11 +74,12 @@ export default function NewBookScreen() {
         {
           text: '登録済みの本を開く',
           onPress: () => {
+            allowLeave();
             router.dismiss();
             router.push({ pathname: '/book/[id]', params: { id: String(same.id) } });
           },
         },
-        { text: 'それでも登録する', onPress: register },
+        { text: 'それでも登録する', onPress: () => once(register) },
       ],
     );
   };
@@ -91,6 +97,7 @@ export default function NewBookScreen() {
       await setBookCover(db, id, { file });
       pendingFile.current = null; // 本に付けたので消さない
     }
+    allowLeave();
     router.dismiss();
     router.push({ pathname: '/book/[id]', params: { id: String(id) } });
   };
@@ -143,7 +150,7 @@ export default function NewBookScreen() {
           ))}
         </View>
       </Section>
-      <Button label={saving ? '登録中…' : '登録する'} onPress={save} disabled={!title.trim() || saving} />
+      <Button label={saving ? '登録中…' : '登録する'} onPress={() => once(save)} disabled={!title.trim() || saving} />
     </StackScreen>
   );
 }

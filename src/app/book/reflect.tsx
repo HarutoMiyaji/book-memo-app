@@ -7,6 +7,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Field, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createCard } from '@/db/queries';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { REFLECTION_PROMPTS } from '@/lib/prompts';
 
 /** 読了ふりかえり: 5つの問いに順に答える。答えは「気づき」カードとして保存する */
@@ -19,6 +21,9 @@ export default function ReflectScreen() {
 
   const prompt = REFLECTION_PROMPTS[step];
   const isLast = step === REFLECTION_PROMPTS.length - 1;
+
+  const allowLeave = useDiscardGuard(answer.trim() !== '');
+  const once = useSingleFlight();
 
   const next = async (save: boolean) => {
     if (save && answer.trim()) {
@@ -33,6 +38,7 @@ export default function ReflectScreen() {
     }
     setAnswer('');
     if (isLast) {
+      allowLeave();
       router.back();
     } else {
       setStep((s) => s + 1);
@@ -61,8 +67,8 @@ export default function ReflectScreen() {
         multiline
         autoFocus
       />
-      <Button label={isLast ? '保存して終わる' : '保存して次へ'} onPress={() => next(true)} disabled={!answer.trim()} />
-      <Button variant="secondary" label={isLast ? 'スキップして終わる' : 'スキップ'} onPress={() => next(false)} />
+      <Button label={isLast ? '保存して終わる' : '保存して次へ'} onPress={() => once(() => next(true))} disabled={!answer.trim()} />
+      <Button variant="secondary" label={isLast ? 'スキップして終わる' : 'スキップ'} onPress={() => once(() => next(false))} />
     </StackScreen>
   );
 }

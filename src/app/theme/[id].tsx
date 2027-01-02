@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { CardFace, CardItem } from '@/components/card-item';
 import { OptionSheet } from '@/components/option-sheet';
+import { TabsBar } from '@/components/tabs-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ACCENT, Button, EmptyState, Field, Panel, StackScreen } from '@/components/ui';
@@ -24,7 +25,6 @@ import { trashCard } from '@/db/trash';
 import type { CardRow } from '@/db/types';
 import { pendingComparisons, VERDICT_LABELS, type Verdict } from '@/domain/themes';
 import { useDbQuery } from '@/hooks/use-db-query';
-import { useTheme } from '@/hooks/use-theme';
 
 type Tab = 'cards' | 'think' | 'done';
 
@@ -156,7 +156,7 @@ export default function ThemeScreen() {
               onPress={() => router.push({ pathname: '/theme/edit', params: { id: String(id) } })}
               accessibilityRole="button"
               hitSlop={8}>
-              <ThemedText>編集</ThemedText>
+              <ThemedText style={styles.headerAction}>編集</ThemedText>
             </Pressable>
           ),
         }}
@@ -185,13 +185,13 @@ export default function ThemeScreen() {
         </Panel>
       </Pressable>
 
-      <Tabs
-        value={tab}
-        onChange={(next) => {
+      <TabsBar
+        selected={tab}
+        onSelect={(next: Tab) => {
           stopSelecting();
           setTab(next);
         }}
-        items={[
+        tabs={[
           { key: 'cards', label: `カード ${cards.length}` },
           { key: 'think', label: '考えてみよう', badge: pending.length },
           { key: 'done', label: `比べたこと ${compares.length}` },
@@ -305,45 +305,6 @@ export default function ThemeScreen() {
   );
 }
 
-/** 画面内の切り替え（カード／考えてみよう／比べたこと）。未回答があれば赤いバッジを出す */
-function Tabs({
-  value,
-  onChange,
-  items,
-}: {
-  value: Tab;
-  onChange: (tab: Tab) => void;
-  items: { key: Tab; label: string; badge?: number }[];
-}) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
-      {items.map((item) => {
-        const on = item.key === value;
-        return (
-          <Pressable
-            key={item.key}
-            onPress={() => onChange(item.key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[styles.tab, on && { backgroundColor: ACCENT }]}>
-            <ThemedText type="small" style={on ? styles.tabOn : undefined} numberOfLines={1}>
-              {item.label}
-            </ThemedText>
-            {item.badge ? (
-              <View style={styles.badge}>
-                <ThemedText type="smallBold" style={styles.badgeText}>
-                  {item.badge}
-                </ThemedText>
-              </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 /** 別の本の2枚のカードについて「同じ？違う？」と問いかける */
 function CompareQuestion({
   a,
@@ -382,6 +343,7 @@ function CompareQuestion({
 }
 
 const styles = StyleSheet.create({
+  headerAction: { color: ACCENT },
   quoteGroup: { gap: Spacing.two, borderRadius: 12, padding: Spacing.two + 2 },
   versus: { textAlign: 'center' },
   actionBar: { flexDirection: 'row', gap: Spacing.two },
@@ -392,20 +354,6 @@ const styles = StyleSheet.create({
   check: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8a8a8f', alignItems: 'center', justifyContent: 'center', marginLeft: Spacing.one },
   checkOn: { backgroundColor: ACCENT, borderColor: ACCENT },
   checkMark: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700' },
-  tabs: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 2 },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    borderRadius: 10,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: 4,
-  },
-  tabOn: { color: '#ffffff', fontWeight: '700' },
-  badge: { backgroundColor: '#E5484D', borderRadius: 999, minWidth: 18, paddingHorizontal: 5, alignItems: 'center' },
-  badgeText: { color: '#ffffff', fontSize: 11, lineHeight: 16 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flex: { flex: 1 },
   buttons: { flexDirection: 'row', gap: Spacing.two },

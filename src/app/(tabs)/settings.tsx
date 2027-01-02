@@ -22,7 +22,7 @@ export default function SettingsScreen() {
     <TabScreen title="設定">
       <Section title="表示">
         <Panel style={styles.settingRow}>
-          <ThemedText style={styles.flex}>テーマ</ThemedText>
+          <ThemedText style={styles.flex}>外観</ThemedText>
           <View style={styles.chips}>
             {THEME_OPTIONS.map((o) => (
               <Chip

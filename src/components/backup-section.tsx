@@ -32,7 +32,12 @@ export function BackupSection({ onRestored }: { onRestored: () => void }) {
       const date = new Date(picked.exportedAt).toLocaleString('ja-JP');
       Alert.alert(
         'このバックアップで置き換えますか？',
-        `${date} のバックアップ（本 ${picked.books}冊・カード ${picked.cards}枚）を読み込みます。\nいまのデータはすべて消えて、元に戻せません。`,
+        [
+          `${date} のバックアップ`,
+          `本: ${picked.current.books}冊 → ${picked.books}冊`,
+          `カード: ${picked.current.cards}枚 → ${picked.cards}枚`,
+          'いまのデータは消えて、元に戻せません。',
+        ].join('\n'),
         [
           { text: 'キャンセル', style: 'cancel' },
           {

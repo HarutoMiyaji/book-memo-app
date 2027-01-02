@@ -28,6 +28,8 @@ import { trashCard } from '@/db/trash';
 import { useDbQuery } from '@/hooks/use-db-query';
 import { PRACTICE_OPTIONS, practiceDateFromNow, practiceLabelFromNow, practiceOptionOfNow, type PracticeOption } from '@/domain/practice';
 import { rankRelated } from '@/domain/related';
+import { withThemeDraft } from '@/domain/themes';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { ensureNotificationPermission, syncPracticeNotifications } from '@/lib/practice-reminder';
 import { PROMPTS, type Prompt } from '@/lib/prompts';
 
@@ -51,6 +53,8 @@ export default function CardDetailScreen() {
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [editingThemes, setEditingThemes] = useState(false);
   const [themeDraft, setThemeDraft] = useState<string[]>([]);
+  const [themeText, setThemeText] = useState('');
+  const once = useSingleFlight();
   const [tab, setTab] = useState<'deepen' | 'links' | 'review'>('deepen');
   const [editingLinks, setEditingLinks] = useState(false);
   if (!data) return null;
@@ -101,18 +105,26 @@ export default function CardDetailScreen() {
 
   const startThemeEdit = () => {
     setThemeDraft(cardThemes.map((t) => t.name));
+    setThemeText('');
     setEditingThemes(true);
   };
 
   const saveThemes = async () => {
-    await setCardThemes(db, cardId, themeDraft);
+    await setCardThemes(db, cardId, withThemeDraft(themeDraft, themeText));
     setEditingThemes(false);
     await reload();
   };
 
   const openPrompt = (p: Prompt) => {
-    setActivePrompt(p);
-    setAnswer('');
+    const open = () => {
+      setActivePrompt(p);
+      setAnswer('');
+    };
+    if (!answer.trim()) return open();
+    Alert.alert('書きかけの答えを捨てますか？', undefined, [
+      { text: '書き続ける', style: 'cancel' },
+      { text: '捨てる', style: 'destructive', onPress: open },
+    ]);
   };
 
   const closePrompt = () => {
@@ -195,6 +207,15 @@ export default function CardDetailScreen() {
           }}
         />
       ) : null}
+      {/* 検索やテーマから開いたときも、本の画面へ行けるようにする */}
+      <Pressable
+        onPress={() => router.dismissTo({ pathname: '/book/[id]', params: { id: String(card.book_id) } })}
+        hitSlop={8}
+        accessibilityRole="link">
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          『{card.book_title}』 ›
+        </ThemedText>
+      </Pressable>
       {card.prompt ? (
         <ThemedText type="small" themeColor="textSecondary">
           Q. {card.prompt}
@@ -213,7 +234,13 @@ export default function CardDetailScreen() {
       <ThemedText type="smallBold" themeColor="textSecondary">
         テーマ
       </ThemedText>
-      <ThemePicker selected={themeDraft} known={knownThemes} onChange={setThemeDraft} />
+      <ThemePicker
+        selected={themeDraft}
+        known={knownThemes}
+        onChange={setThemeDraft}
+        draft={themeText}
+        onDraftChange={setThemeText}
+      />
       <View style={styles.row}>
         <Button small label="保存" onPress={saveThemes} />
         <Button small variant="secondary" label="キャンセル" onPress={() => setEditingThemes(false)} />
@@ -284,7 +311,7 @@ export default function CardDetailScreen() {
       <ThemedText type="smallBold">{activePrompt.text}</ThemedText>
       <Field value={answer} onChangeText={setAnswer} multiline autoFocus placeholder="答えを書く" />
       <View style={styles.row}>
-        <Button small label="保存" onPress={saveAnswer} disabled={!answer.trim()} />
+        <Button small label="保存" onPress={() => once(saveAnswer)} disabled={!answer.trim()} />
         <Button small variant="secondary" label="やめる" onPress={closePrompt} />
       </View>
     </Panel>

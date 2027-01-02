@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Field, Section, StackScreen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getBook, updateBookInfo } from '@/db/queries';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import type { Book } from '@/db/types';
 import { attachCover, removeCover } from '@/lib/cover-image';
 import { lookupIsbn, type BookInfo } from '@/lib/isbn';
@@ -33,6 +34,10 @@ export default function EditBookScreen() {
       setAuthor(b?.author ?? '');
     })();
   }, [db, bookId]);
+
+  const allowLeave = useDiscardGuard(
+    book !== null && (title !== book.title || author !== (book.author ?? '')),
+  );
 
   const refreshBook = async () => setBook(await getBook(db, bookId));
 
@@ -76,6 +81,7 @@ export default function EditBookScreen() {
     if (!title.trim()) return;
     setSaving(true);
     await updateBookInfo(db, bookId, { title: title.trim(), author: author.trim() });
+    allowLeave();
     router.back();
   };
 

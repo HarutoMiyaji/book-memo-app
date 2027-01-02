@@ -36,3 +36,9 @@ export function splitThemes(themes: string | null) {
 export function normalizeThemeName(name: string) {
   return name.trim().replace(/^[#＃\s]+/, '').trim();
 }
+
+/** 「追加」を押さずに保存しても、入力欄に打ちかけたテーマが消えないように、選んだ一覧に足す */
+export function withThemeDraft(selected: string[], draft: string) {
+  const name = normalizeThemeName(draft);
+  return name && !selected.includes(name) ? [...selected, name] : selected;
+}

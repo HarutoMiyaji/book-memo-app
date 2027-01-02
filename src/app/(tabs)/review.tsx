@@ -132,6 +132,7 @@ export default function ReviewScreen() {
                 {GRADES.map((g) => (
                   <Pressable
                     key={g.rating}
+                    accessibilityRole="button"
                     onPress={() => grade(g.rating)}
                     style={({ pressed }) => [styles.grade, { backgroundColor: g.color, opacity: pressed ? 0.75 : 1 }]}>
                     <ThemedText type="smallBold" style={styles.gradeText}>
@@ -156,7 +157,7 @@ export default function ReviewScreen() {
           title={doneCount > 0 ? `おつかれさまでした！ ${doneCount} 枚復習しました` : '今日の復習はありません'}
           description={
             stats.total === 0
-              ? 'カードの ☆ をタップすると復習カードになります。忘れかけたころに出題されます。'
+              ? '記録するときに「☆ 復習する」を選ぶか、カードの「復習」タブでオンにすると、忘れかけたころに出題されます。'
               : stats.next_due
                 ? `次の復習: ${new Date(stats.next_due).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
                 : ''

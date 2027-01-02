@@ -12,7 +12,10 @@ import { getLastChapterId, listChapters } from '@/db/chapters';
 import { createCard, getBook, getLastPage, setPracticeAt, starCard } from '@/db/queries';
 import { listThemes, setCardThemes } from '@/db/themes';
 import { PRACTICE_OPTIONS, practiceDateFromNow, type PracticeOption } from '@/domain/practice';
+import { withThemeDraft } from '@/domain/themes';
 import { useDbQuery } from '@/hooks/use-db-query';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { ensureNotificationPermission, syncPracticeNotifications } from '@/lib/practice-reminder';
 
 /** 記録画面: 本文・種類・ページだけの最小入力。前回のページを初期値にする */
@@ -27,7 +30,7 @@ export default function NewCardScreen() {
   const [bookTitle, setBookTitle] = useState('');
   const [form, setForm] = useState<CardForm>(EMPTY_CARD_FORM);
   const change = useCallback((changes: Partial<CardForm>) => setForm((f) => ({ ...f, ...changes })), []);
-  const { type, body, page, chapterId, star, themes } = form;
+  const { type, body, page, chapterId, star, themes, themeDraft } = form;
   const [practice, setPractice] = useState<PracticeOption | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [knownThemes, setKnownThemes] = useState<string[]>([]);
@@ -45,8 +48,12 @@ export default function NewCardScreen() {
     })();
   }, [db, bookId, initialChapter, change]);
 
-  const save = async (andClose: boolean) => {
+  const allowLeave = useDiscardGuard(body.trim() !== '');
+  const once = useSingleFlight();
+
+  const write = async (andClose: boolean) => {
     if (!body.trim()) return;
+    const allThemes = withThemeDraft(themes, themeDraft);
     const id = await createCard(db, {
       bookId: Number(bookId),
       type,
@@ -55,7 +62,7 @@ export default function NewCardScreen() {
       chapterId,
       prompt: prompt ?? null,
     });
-    if (themes.length > 0) await setCardThemes(db, id, themes);
+    if (allThemes.length > 0) await setCardThemes(db, id, allThemes);
     if (star) await starCard(db, id);
     // 実践カードは、試す日を決めていればその日に「試してみた？」と尋ねる
     if (PRACTICE_REMINDER_ENABLED && type === 'action' && practice) {
@@ -64,14 +71,17 @@ export default function NewCardScreen() {
       await syncPracticeNotifications(db);
     }
     if (andClose) {
+      allowLeave();
       router.back();
     } else {
-      change({ body: '', star: false });
+      change({ body: '', star: false, themes: allThemes, themeDraft: '' });
       setPractice(null);
       // テーマは続けて記録するときもそのまま残す（同じ話題で続けて書くことが多いため）
       setSavedCount((n) => n + 1);
     }
   };
+
+  const save = (andClose: boolean) => once(() => write(andClose));
 
   return (
     <StackScreen>

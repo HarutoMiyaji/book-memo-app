@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Chip, Field } from '@/components/ui';
@@ -13,15 +12,19 @@ export function ThemePicker({
   selected,
   known,
   onChange,
+  draft,
+  onDraftChange,
   autoFocus,
 }: {
   selected: string[];
   /** 選べるテーマ（よく使うものから） */
   known: string[];
   onChange: (names: string[]) => void;
+  /** 入力欄の打ちかけ。保存するときに withThemeDraft で含める */
+  draft: string;
+  onDraftChange: (draft: string) => void;
   autoFocus?: boolean;
 }) {
-  const [draft, setDraft] = useState('');
   const shown = [...new Set([...selected, ...known])];
 
   const toggle = (name: string) =>
@@ -31,7 +34,7 @@ export function ThemePicker({
     const name = normalizeThemeName(draft);
     if (!name) return;
     if (!selected.includes(name)) onChange([...selected, name]);
-    setDraft('');
+    onDraftChange('');
   };
 
   return (
@@ -47,7 +50,7 @@ export function ThemePicker({
         <View style={styles.flex}>
           <Field
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={onDraftChange}
             placeholder="新しいテーマの名前"
             returnKeyType="done"
             onSubmitEditing={addDraft}

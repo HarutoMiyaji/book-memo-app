@@ -24,6 +24,8 @@ export type CardForm = {
   chapterId: number | null;
   star: boolean;
   themes: string[];
+  /** テーマ名の打ちかけ */
+  themeDraft: string;
 };
 
 export const EMPTY_CARD_FORM: CardForm = {
@@ -33,6 +35,7 @@ export const EMPTY_CARD_FORM: CardForm = {
   chapterId: null,
   star: false,
   themes: [],
+  themeDraft: '',
 };
 
 export function pageNumber(page: string) {
@@ -109,7 +112,13 @@ export function CardFields({
       <ThemedText type="smallBold" themeColor="textSecondary">
         テーマ
       </ThemedText>
-      <ThemePicker selected={form.themes} known={knownThemes} onChange={(themes) => onChange({ themes })} />
+      <ThemePicker
+        selected={form.themes}
+        known={knownThemes}
+        onChange={(themes) => onChange({ themes })}
+        draft={form.themeDraft}
+        onDraftChange={(themeDraft) => onChange({ themeDraft })}
+      />
     </>
   );
 }

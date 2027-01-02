@@ -11,7 +11,8 @@ export function TabsBar<K extends string>({
   selected,
   onSelect,
 }: {
-  tabs: { key: K; label: string }[];
+  /** badge は未回答の数など。0 なら出さない */
+  tabs: { key: K; label: string; badge?: number }[];
   selected: K;
   onSelect: (key: K) => void;
 }) {
@@ -30,6 +31,13 @@ export function TabsBar<K extends string>({
             <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
               {t.label}
             </ThemedText>
+            {t.badge ? (
+              <View style={styles.badge}>
+                <ThemedText type="smallBold" style={styles.badgeText}>
+                  {t.badge}
+                </ThemedText>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -39,5 +47,16 @@ export function TabsBar<K extends string>({
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: Spacing.two, borderBottomWidth: 2, marginBottom: -1 },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
+    minHeight: 44,
+    borderBottomWidth: 2,
+    marginBottom: -1,
+  },
+  badge: { backgroundColor: '#E5484D', borderRadius: 999, minWidth: 18, paddingHorizontal: 5, alignItems: 'center' },
+  badgeText: { color: '#ffffff', fontSize: 11, lineHeight: 16 },
 });

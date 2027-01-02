@@ -103,6 +103,7 @@ export function Button({ label, variant = 'primary', color, style, small, disabl
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
+      hitSlop={small ? 6 : undefined}
       style={({ pressed }) => [
         styles.button,
         small && styles.buttonSmall,
@@ -134,6 +135,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
       style={({ pressed }) => [
         styles.chip,
         {

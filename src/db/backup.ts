@@ -64,7 +64,14 @@ export async function exportBackup(db: SQLiteDatabase) {
   return { books: tables.books.length, cards: tables.cards.length };
 }
 
-export type PickedBackup = { backup: BackupFile; books: number; cards: number; exportedAt: string };
+export type PickedBackup = {
+  backup: BackupFile;
+  books: number;
+  cards: number;
+  exportedAt: string;
+  /** いま端末にある件数（置き換えで何が変わるかを見せる） */
+  current: { books: number; cards: number };
+};
 
 /** バックアップファイルを選んで中身を確かめる（まだ書き込まない） */
 export async function pickBackup(db: SQLiteDatabase): Promise<PickedBackup | null> {
@@ -87,8 +94,12 @@ export async function pickBackup(db: SQLiteDatabase): Promise<PickedBackup | nul
   if (backup.schemaVersion > (await schemaVersion(db))) {
     throw new Error('新しいバージョンのアプリで作られたバックアップです。アプリを更新してから読み込んでください。');
   }
+  const current = await db.getFirstAsync<{ books: number; cards: number }>(
+    'SELECT (SELECT COUNT(*) FROM books) AS books, (SELECT COUNT(*) FROM cards) AS cards',
+  );
   return {
     backup,
+    current: current ?? { books: 0, cards: 0 },
     books: backup.tables.books?.length ?? 0,
     cards: backup.tables.cards?.length ?? 0,
     exportedAt: backup.exportedAt,

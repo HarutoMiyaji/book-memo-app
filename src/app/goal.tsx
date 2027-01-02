@@ -24,7 +24,7 @@ export default function GoalScreen() {
   };
 
   return (
-    <StackScreen footer={<Button label="保存" disabled={target === null} onPress={save} />}>
+    <StackScreen>
       <Field
         label={`${year}年に読み終えたい冊数`}
         value={text}
@@ -45,6 +45,7 @@ export default function GoalScreen() {
           ? `ひと月におよそ${(target / 12).toFixed(target < 12 ? 1 : 0)}冊のペースです。`
           : '1〜999 の数で入力してください。'}
       </ThemedText>
+      <Button label="保存" disabled={target === null} onPress={save} />
       {current ? (
         <Button
           variant="secondary"
